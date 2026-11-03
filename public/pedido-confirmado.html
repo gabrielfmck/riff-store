@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<!-- Confirmação do pedido: número, situação do pagamento (Pix, boleto ou cartão), resumo e próximos passos. pedido-confirmado.js busca os dados em /api/pedidos/:id. -->
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <!-- O viewport faz os tamanhos responsivos acompanharem a largura real do dispositivo. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pedido confirmado | Riff Store</title>
+  <meta name="description" content="Confirmação e instruções de pagamento do seu pedido na Riff Store.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="img/site/favicon.svg" type="image/svg+xml">
+  <!-- A ordem das folhas preserva o Bootstrap como base e aplica style.css por último. -->
+  <link rel="stylesheet" href="css/fontes.css">
+  <link rel="stylesheet" href="vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-pagina="pedido-confirmado">
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+  <!-- app.js monta o cabeçalho comum, seus links e os indicadores de sessão/carrinho. -->
+  <header id="topo"></header>
+
+  <main id="conteudo" class="container py-4 py-lg-5">
+    <div id="confirmacao-carregando" class="rs-painel text-center py-5" role="status">
+      <span class="spinner-border" aria-hidden="true"></span>
+      <p class="mt-3 mb-0 text-secondary">Carregando o seu pedido...</p>
+    </div>
+
+    <div id="confirmacao-erro" class="rs-vazio rs-painel" hidden>
+      <i class="bi bi-receipt" aria-hidden="true"></i>
+      <h1 class="h3 mt-3">Pedido não encontrado</h1>
+      <p class="text-secondary">Confira o link ou veja todos os seus pedidos na sua conta.</p>
+      <a href="conta.html" class="btn btn-rs">Meus pedidos</a>
+    </div>
+
+    <div id="confirmacao" hidden>
+      <header class="rs-confirmacao-topo mb-4">
+        <div class="rs-sucesso-icone" id="confirmacao-icone"><i class="bi bi-check-lg" aria-hidden="true"></i></div>
+        <h1 class="display-6 mb-2" id="confirmacao-titulo">Pedido recebido!</h1>
+        <p class="lead mb-1">Número do pedido: <strong id="pedido-numero"></strong></p>
+        <p class="text-secondary small mb-0" id="pedido-data"></p>
+      </header>
+
+      <div class="row g-4">
+        <div class="col-lg-7">
+          <!-- Instruções conforme a forma e a situação do pagamento -->
+          <section class="rs-painel mb-4" aria-labelledby="titulo-pagamento" id="bloco-pagamento">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+              <h2 class="h4 mb-0" id="titulo-pagamento">Pagamento</h2>
+              <span class="rs-situacao" id="pagamento-situacao" role="status"></span>
+            </div>
+            <div id="pagamento-conteudo"></div>
+          </section>
+
+          <section class="rs-painel" aria-labelledby="titulo-passos">
+            <h2 class="h4 mb-3" id="titulo-passos">Próximos passos</h2>
+            <ol class="rs-passos" id="lista-passos"></ol>
+          </section>
+        </div>
+
+        <div class="col-lg-5">
+          <aside class="rs-resumo" aria-labelledby="titulo-resumo-pedido">
+            <h2 id="titulo-resumo-pedido">Resumo</h2>
+            <ul class="list-unstyled mb-3" id="confirmacao-itens"></ul>
+            <div id="confirmacao-valores"></div>
+            <hr>
+            <h3 class="h6 text-uppercase mb-2" style="letter-spacing:.1em">Entrega</h3>
+            <p class="small mb-0" id="confirmacao-entrega"></p>
+          </aside>
+          <div class="d-grid gap-2 mt-3">
+            <a href="conta.html" class="btn btn-rs">Acompanhar meus pedidos</a>
+            <a href="produtos.html" class="btn btn-rs-sec">Continuar comprando</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- O rodapé é compartilhado e recebe os contatos e redes sociais das configurações. -->
+  <footer id="rodape"></footer>
+
+  <!-- Bibliotecas primeiro e app.js antes do controlador específico da página. -->
+  <script src="vendor/jquery/jquery.min.js"></script>
+  <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="vendor/qrcode/qrcode.js"></script>
+  <script src="js/compartilhado/app.js"></script>
+  <script src="js/paginas/pedido-confirmado.js"></script>
+</body>
+</html>

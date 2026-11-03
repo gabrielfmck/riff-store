@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "db:init": "node database/init.js"
+    "db:init": "node database/init.js",
+    "verificar": "node scripts/verificar.js"
   },
   "engines": {
     "node": ">=20"
@@ -17,7 +18,9 @@
     "bcryptjs": "^3.0.3",
     "dotenv": "^18.0.5",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.7.3",
     "express-session": "^1.19.0",
+    "helmet": "^8.3.0",
     "mysql2": "^3.24.5"
   }
 }

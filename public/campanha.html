@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<!-- Página de uma campanha (ex.: Black Friday): só mostra os produtos enquanto a campanha estiver valendo. campanha.js lê o slug da URL. -->
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <!-- O viewport faz os tamanhos responsivos acompanharem a largura real do dispositivo. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Campanha | Riff Store</title>
+  <meta name="description" content="Campanha de descontos da Riff Store: camisetas, vinis, CDs, pôsteres e acessórios de rock.">
+  <link rel="icon" href="img/site/favicon.svg" type="image/svg+xml">
+  <!-- A ordem das folhas preserva o Bootstrap como base e aplica style.css por último. -->
+  <link rel="stylesheet" href="css/fontes.css">
+  <link rel="stylesheet" href="vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-pagina="campanha">
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+  <!-- app.js monta o cabeçalho comum, seus links e os indicadores de sessão/carrinho. -->
+  <header id="topo"></header>
+
+  <!-- main identifica o conteúdo principal e é o destino do link acessível de pular navegação. -->
+  <main id="conteudo">
+    <section class="rs-campanha-topo" id="campanha-topo" hidden aria-labelledby="campanha-nome">
+      <div class="fundo" id="campanha-fundo"></div>
+      <div class="container">
+        <span class="rs-kicker claro" id="campanha-alcance"></span>
+        <h1 class="display-4 mt-2 mb-2" id="campanha-nome"></h1>
+        <p class="percentual mb-2" id="campanha-percentual"></p>
+        <p class="lead text-white-50 mb-4" id="campanha-descricao"></p>
+        <p class="small text-white-50 mb-1">A campanha termina em:</p>
+        <div id="campanha-contagem"></div>
+      </div>
+    </section>
+
+    <div class="container py-4 py-lg-5">
+      <div id="campanha-fora" class="rs-vazio rs-painel" hidden>
+        <i class="bi bi-calendar-event" aria-hidden="true"></i>
+        <h1 class="h3 mt-3" id="campanha-fora-titulo">Campanha fora do ar</h1>
+        <p class="text-secondary" id="campanha-fora-texto"></p>
+        <a href="produtos.html?promocao=1" class="btn btn-rs">Ver as ofertas de agora</a>
+      </div>
+
+      <section id="campanha-produtos" hidden aria-labelledby="titulo-campanha-produtos">
+        <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+          <h2 id="titulo-campanha-produtos" class="mb-0">Produtos com desconto</h2>
+          <div class="d-flex align-items-center gap-2">
+            <label for="campanha-ordem" class="small text-secondary">Ordenar por</label>
+            <select class="form-select form-select-sm w-auto" id="campanha-ordem">
+              <option value="relevancia">Mais relevantes</option>
+              <option value="vendidos">Mais vendidos</option>
+              <option value="menor">Menor preço</option>
+              <option value="maior">Maior preço</option>
+            </select>
+          </div>
+        </div>
+        <p class="small text-secondary" id="campanha-total" aria-live="polite"></p>
+        <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3 g-lg-4" id="campanha-grade"></div>
+        <div class="text-center mt-4"><button type="button" class="btn btn-rs-sec" id="campanha-mais" hidden>Ver mais produtos</button></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- O rodapé é compartilhado e recebe os contatos e redes sociais das configurações. -->
+  <footer id="rodape"></footer>
+
+  <!-- Bibliotecas primeiro e app.js antes do controlador específico da página. -->
+  <script src="vendor/jquery/jquery.min.js"></script>
+  <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="js/compartilhado/app.js"></script>
+  <script src="js/paginas/campanha.js"></script>
+</body>
+</html>

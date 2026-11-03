@@ -4,11 +4,9 @@ Loja virtual fictícia desenvolvida para **Programação para Web I** — FACOM/
 
 **Integrantes:** Gabriel Fernandes, Rafael Lemos e Nicolas Bernardes.
 
-**[Acessar a demonstração online](https://gabrielfmck.github.io/riff-store/)**
-
 O projeto tem 31 produtos de exemplo e permite navegar pelo catálogo, usar filtros, montar um carrinho e simular uma compra. Inclui cadastro, login, avaliações, contato e painel administrativo. Pagamentos e envio de e-mail são simulados.
 
-O login e o cadastro compartilham uma tela com apresentação da loja e formulários organizados para desktop e celular. A página de contato reúne as perguntas frequentes sobre a demonstração, pedidos, frete, pagamentos, tamanhos e cuidados com os discos.
+O login e o cadastro compartilham uma tela com apresentação da loja e formulários organizados para desktop e celular. A página de contato reúne as perguntas frequentes sobre a loja, pedidos, frete, pagamentos, tamanhos e cuidados com os discos.
 
 ## Organização do projeto
 
@@ -19,24 +17,21 @@ riff-store/
 │   ├── css/                      # Estilos e declaração das fontes
 │   ├── js/
 │   │   ├── compartilhado/        # Código utilizado em várias páginas
-│   │   │   ├── config.js         # Seleção entre API Express e demonstração
-│   │   │   ├── app.js            # API, cabeçalho, rodapé, carrinho e utilitários
-│   │   │   └── fotos.js          # Referências das fotos usadas na interface
-│   │   ├── paginas/              # Um controlador para cada página interativa
-│   │   └── demo/                 # Funcionamento sem servidor Express/MySQL
-│   │       ├── dados.js          # Dados iniciais de demonstração
-│   │       └── api-local.js      # Operações e persistência no localStorage
-│   ├── img/                      # Fotos, logos e ícones da interface
+│   │   │   └── app.js            # API, cabeçalho, rodapé, carrinho e utilitários
+│   │   └── paginas/              # Um controlador para cada página interativa
+│   ├── img/                      # Fotos, logos e ícones (créditos em img/CREDITOS.md)
+│   ├── robots.txt                # Páginas que os buscadores não devem indexar
 │   └── vendor/                   # Bibliotecas e fontes locais, com suas licenças
 ├── src/                          # Código executado pelo servidor
 │   ├── banco/                    # Conexão, mensagens de erro e compatibilidade
 │   ├── rotas/                    # Autenticação, produtos, pedidos, admin e site
-│   ├── middlewares/              # Controle de acesso às rotas
+│   ├── middlewares/              # Controle de acesso e limites de tentativas
 │   └── utils/                    # Validação, formatação de produtos e cupons
 ├── database/
 │   ├── riff_store.sql            # Estrutura e dados iniciais do MySQL
 │   └── init.js                   # Importa esse SQL pelo comando db:init
-├── .github/workflows/pages.yml   # Publicação da pasta public/ no GitHub Pages
+├── scripts/verificar.js          # Confere as rotas principais com o servidor rodando
+├── docs/melhorias.md             # Registro das melhorias feitas em cada fase
 ├── .env.example                  # Modelo das configurações do servidor
 ├── server.js                     # Entrada do Express: sessão, API e páginas
 └── package.json                  # Comandos e dependências do servidor
@@ -52,7 +47,7 @@ As imagens, as fontes e as bibliotecas do navegador já estão incluídas. A exe
 4. **API e regras:** [server.js](server.js) registra as rotas de `src/rotas/`. Elas validam as solicitações e consultam o banco com [conexao.js](src/banco/conexao.js).
 5. **Banco:** [riff_store.sql](database/riff_store.sql) apresenta as tabelas, os relacionamentos e os dados de exemplo.
 
-No modo com servidor, o fluxo é **HTML → controlador da página → RS.api() → rota Express → MySQL → resposta JSON → atualização da página**. No modo estático, `RS.api()` chama [api-local.js](public/js/demo/api-local.js), que executa as operações no navegador.
+O fluxo é **HTML → controlador da página → RS.api() → rota Express → MySQL → resposta JSON → atualização da página**. Preços, descontos, frete e estoque são sempre calculados no servidor; o navegador apenas exibe os valores.
 
 Os comentários em português explicam as responsabilidades dos módulos e as decisões principais: tratamento dos eventos, validação, requisições assíncronas, uso da sessão, consultas parametrizadas e transações de pedidos. As bibliotecas de `public/vendor/` são dependências prontas; o código da loja está em `public/js/` e `src/`.
 
@@ -61,11 +56,11 @@ Os comentários em português explicam as responsabilidades dos módulos e as de
 | Área | Tecnologias |
 | --- | --- |
 | Interface | HTML5, CSS3, JavaScript, jQuery, Bootstrap e Bootstrap Icons |
-| Servidor | Node.js, Express, express-session e bcryptjs |
+| Servidor | Node.js, Express, express-session, bcryptjs, helmet e express-rate-limit |
 | Banco | MySQL ou MariaDB, acessado pelo mysql2 |
 | Configuração | dotenv, com variáveis no arquivo `.env` |
 
-As bibliotecas da interface ficam em `public/vendor/`. O `npm install` instala as dependências do servidor.
+As bibliotecas da interface ficam em `public/vendor/`, incluindo o `qrcode-generator` (licença MIT), que desenha o QR Code do Pix. O `npm install` instala as dependências do servidor.
 
 ## Executar com Node.js e MySQL
 
@@ -89,6 +84,7 @@ Configure o `.env` conforme sua instalação:
 | `DB_PASSWORD` | Vazio no XAMPP padrão | Senha do banco |
 | `DB_NAME` | `riff_store` | Nome do banco |
 | `SESSION_SECRET` | Um texto longo e aleatório | Chave para assinar o cookie de sessão |
+| `SITE_URL` | Opcional, ex.: `https://loja.exemplo.com` | Endereço público usado nos links de compartilhamento (Open Graph e JSON-LD) |
 
 Para criar um segredo de sessão, copie o resultado deste comando para `SESSION_SECRET`:
 
@@ -118,28 +114,14 @@ Abra **[http://localhost:3000](http://localhost:3000)**. Para iniciar sem reinic
 
 O servidor verifica a conexão antes de anunciar o endereço. [atualizar.js](src/banco/atualizar.js) mantém a compatibilidade com bancos de versões anteriores, acrescentando campos ausentes e atualizando imagens antigas sem recriar os registros. O arquivo `imagens-legadas.json` é usado apenas nessa atualização.
 
-## Executar a demonstração estática
-
-Abra [public/index.html](public/index.html) pelo **Live Server** do VS Code ou sirva a pasta `public/` com um servidor estático. A versão online no GitHub Pages usa esse mesmo modo.
-
-[config.js](public/js/compartilhado/config.js) seleciona a origem dos dados:
-
-| `usarServidor` | Comportamento |
-| --- | --- |
-| `'auto'` — padrão | Detecta a API Express; quando ela não está disponível, usa a demonstração local. |
-| `true` | Usa a API Express e o MySQL. |
-| `false` | Usa a API de demonstração no navegador. |
-
-Nesse modo, dados, contas e sessão ficam no **localStorage**. Cada navegador e endereço mantém seus próprios dados. No modo Express, os registros ficam no **MySQL**; o carrinho utiliza o localStorage nos dois modos.
-
-Para restaurar a demonstração estática, entre como administrador e abra **Configurações → Restaurar dados de demonstração**. Essa ação substitui os dados locais daquele navegador.
-
 ## Contas de demonstração
 
 | Perfil | E-mail | Senha |
 | --- | --- | --- |
 | Administrador | `admin@riffstore.com` | `admin123` |
-| Cliente | `cliente@riffstore.com` | `cliente123` |
+| Cliente | `cliente@riffstore.com` | `cliente123` (CPF de teste 529.982.247-25, dois endereços salvos e três favoritos) |
+
+Os dados iniciais incluem 46 pedidos dos últimos 60 dias, de 10 clientes fictícios, para que os "mais vendidos" e os relatórios tenham histórico. Os clientes acrescentados (por exemplo, `beatriz@email.com`) também usam a senha `cliente123`.
 
 ## Páginas e seus controladores
 
@@ -152,23 +134,26 @@ Os HTML ficam em `public/`; os controladores abaixo ficam em `public/js/paginas/
 | Detalhes, galeria, tamanhos e faixas do produto | `produto.html` | `produto.js` |
 | Carrinho | `carrinho.html` | `carrinho.js` |
 | Finalização do pedido | `checkout.html` | `checkout.js` |
+| Confirmação e pagamento do pedido | `pedido-confirmado.html` | `pedido-confirmado.js` |
+| Favoritos | `favoritos.html` | `favoritos.js` |
+| Página de campanha (ex.: Black Friday) | `campanha.html?slug=…` | `campanha.js` |
+| Rastrear pedido (sem login) | `rastrear.html` | `rastrear.js` |
+| Trocas, privacidade, termos e entrega | `trocas.html`, `privacidade.html`, `termos.html` e `entrega.html` | Apenas código compartilhado (`entrega.js` mostra o valor do frete grátis) |
 | Login e cadastro | `login.html` | `login.js` |
-| Minha conta | `conta.html` | `conta.js` |
+| Minha conta (pedidos, dados, endereços, favoritos e senha) | `conta.html#pedidos` e demais abas | `conta.js` |
 | Contato e FAQ | `contato.html` | `contato.js` |
 | Painel administrativo | `admin.html` | `admin.js` |
-| Recuperação de senha | `recuperar-senha.html` | Código do formulário no próprio HTML |
-| Sobre | `sobre.html` | Apenas código compartilhado |
+| Recuperação de senha | `recuperar-senha.html` | `recuperar-senha.js` |
+| Sobre | `sobre.html` | `sobre.js` |
 | Página não encontrada | `404.html` | Apenas código compartilhado |
 
 O menu de bandas e o link de promoções abrem o catálogo com filtros na URL. O checkout e a conta exigem login; o painel exige perfil de administrador.
 
 ## Alterar os dados de exemplo
 
-- **Modo MySQL:** altere [database/riff_store.sql](database/riff_store.sql) para definir os dados de uma nova instalação. Para editar registros existentes, utilize o painel administrativo.
-- **Modo estático:** altere [dados.js](public/js/demo/dados.js). Para carregar as alterações em um navegador que já possui dados, restaure a demonstração pelo painel.
-- **Imagens:** adicione arquivos em `public/img/` e ajuste os caminhos nos dados correspondentes.
-
-O SQL e os dados da demonstração estática são arquivos independentes. Se alterar os exemplos dos dois modos, atualize ambos. Alterações no painel afetam apenas o modo e o ambiente em uso.
+- **Nova instalação:** altere [database/riff_store.sql](database/riff_store.sql).
+- **Banco já existente:** utilize o painel administrativo. Mudanças de estrutura também entram em [atualizar.js](src/banco/atualizar.js), que as aplica sem apagar dados ao iniciar o servidor.
+- **Imagens:** adicione arquivos em `public/img/`, ajuste os caminhos nos dados e registre a origem e a licença em [CREDITOS.md](public/img/CREDITOS.md). Imagens externas (hotlink) não são usadas.
 
 ## Comandos
 
@@ -177,16 +162,65 @@ O SQL e os dados da demonstração estática são arquivos independentes. Se alt
 | `npm run dev` | Inicia o Express e reinicia ao alterar o código. |
 | `npm start` | Inicia o Express. |
 | `npm run db:init` | Importa o SQL e recria as tabelas com os dados iniciais. |
+| `npm run verificar` | Com o servidor rodando, confere as rotas principais da API e das páginas. |
 
 ## Regras e limitações
 
-- Frete de **R$ 19,90**, gratuito a partir de **R$ 299,00** em produtos, antes do desconto.
-- Cupom **ROCK10**: desconto de 10% nos produtos, para e-mails inscritos na newsletter, com uso único por conta.
-- Camisetas nos tamanhos **P, M, G e GG**; compra limitada ao estoque disponível.
-- Pix, cartão e boleto são opções simuladas; nenhuma cobrança é realizada.
+- **Todos os valores são calculados no servidor** ([precos.js](src/utils/precos.js)). O carrinho e o checkout pedem o cálculo em `POST /api/carrinho/calcular`, e o pedido refaz a mesma conta dentro da transação.
+- **Frete por região**, descoberta pelo CEP no próprio servidor, com prazo em dias úteis:
+
+  | Região | Frete | Prazo |
+  | --- | --- | --- |
+  | MG | R$ 14,90 | 2 a 4 dias |
+  | SP, RJ e ES | R$ 19,90 | 3 a 6 dias |
+  | Sul e Centro-Oeste | R$ 24,90 | 4 a 8 dias |
+  | Nordeste | R$ 29,90 | 6 a 12 dias |
+  | Norte | R$ 34,90 | 8 a 15 dias |
+
+  O frete é grátis a partir de **R$ 299,00** em produtos, valor calculado antes dos descontos.
+- **Ordem dos descontos:**
+  1. preço vigente do item: o menor entre a promoção do produto e a campanha (as duas não se somam);
+  2. kits e desconto progressivo;
+  3. cupom;
+  4. Pix (**5%** sobre os produtos, sem incluir o frete).
+- **Campanhas** (painel → **Promoções**): um percentual para toda a loja, uma categoria ou uma banda, entre o início e o fim, com selo nos produtos. Exemplos: **Black Friday 2026** (20% em toda a loja, de 27/11 a 30/11/2026) e **Semana do CD** (15% nos CDs durante a primeira semana após a instalação).
+- **Desconto progressivo:** para cada categoria vale a maior faixa alcançada. Exemplo: camisetas com 10% a partir de 2 unidades e 15% a partir de 3. O carrinho avisa quanto falta para a próxima faixa.
+- **Kits com preço próprio:** com todos os produtos do kit no carrinho, o conjunto sai pelo preço do kit. As unidades usadas num kit não entram no desconto progressivo. Se uma promoção deixar os itens mais baratos que o kit, o kit não é aplicado. Exemplos: Kit AC/DC Ao Vivo, Kit Noite Pink Floyd e Kit Palco Riff Store.
+- **Cartão:** até **6x sem juros**, com parcela mínima de **R$ 30,00**; de 7x a 12x, juros de **2,49% ao mês** (tabela Price).
+- O frete grátis, o desconto do Pix e as regras de parcelamento podem ser alterados no painel, em **Configurações → Regras de preço**.
+- **Cupons** ficam na tabela `cupons` e são gerenciados no painel. Podem ser percentuais, de valor fixo ou de frete grátis, com pedido mínimo, categoria, período, limite total e limite por cliente. Cupons de exemplo:
+  - **ROCK10**: 10% nos produtos, para e-mails inscritos na newsletter, uma vez por cliente (mesma regra de antes);
+  - **FRETEROCK**: frete grátis a partir de R$ 150,00;
+  - **VINIL20**: R$ 20,00 de desconto em discos de vinil, a partir de R$ 150,00 em produtos, válido por 30 dias depois da instalação;
+  - **ROCK2025**: cupom já expirado, para testar a mensagem.
+  - Alguns pedidos de exemplo de outros clientes já usaram FRETEROCK e VINIL20, para o relatório de cupons ter dados. A conta de cliente de teste não usou nenhum.
+- Um cupom de frete grátis num pedido que já tem frete grátis continua aplicado no carrinho, mas não é gravado nem conta como uso.
+- Camisetas nos tamanhos **P, M, G e GG**, com **estoque próprio por tamanho**. Tamanho esgotado aparece riscado, e a compra é limitada ao estoque do tamanho escolhido.
+- Selos calculados pelo servidor, nesta ordem: **Novo** (cadastrado há até 30 dias), **-X%** (promoção vigente), **Esgotado**, **Últimas unidades** (até 5 em estoque), **Mais vendido** (entre os 5 com mais unidades vendidas em 90 dias, mínimo de 3), **Edição limitada** (marcado no painel) e **Frete grátis** (preço a partir de R$ 299,00). Os cards mostram até três selos.
+- Pix, cartão e boleto são **simulados**; nenhuma cobrança é realizada:
+  - **Pix**: QR Code e código copia e cola (formato BR Code, com chave fictícia), válidos por **30 minutos**;
+  - **Boleto**: linha digitável de banco fictício, com vencimento em **3 dias úteis**;
+  - **Cartão**: Visa, Mastercard, Elo, American Express, Hipercard e Diners. O servidor confere o número (Luhn e bandeira) e a validade, e guarda só a bandeira e os 4 últimos dígitos. O CVV não é enviado ao servidor.
+- Pix e boleto ficam **aguardando pagamento**. Na página do pedido, o botão **Simular pagamento** confirma o pagamento. Se o prazo vencer, o pedido é **cancelado automaticamente** e os itens voltam ao estoque; pedidos cancelados não contam como venda.
+- **Acompanhamento do pedido:** cada mudança de status fica registrada com data e hora. Ao ser enviado, o pedido recebe um código de rastreio simulado. O cliente acompanha em Minha conta ou em `rastrear.html`, com o número do pedido e o e-mail da compra; essa consulta não mostra endereço nem CPF e tem limite de tentativas.
+- **Comprar novamente:** em Meus pedidos, coloca no carrinho os itens que ainda estão disponíveis, com o preço e o estoque de agora.
+- **Página inicial:** os banners do carrossel são cadastrados no painel (**Banners**), com período de exibição. Um banner ligado a uma campanha só aparece enquanto ela estiver valendo. Os depoimentos e a nota média vêm das avaliações reais; "Mais vendidos" vem dos pedidos dos últimos 90 dias. O carrossel e a faixa de bandas têm botão de pausa e não andam sozinhos com "reduzir movimento".
+- **Black Friday 2026:** banner, selo nos produtos e a página `campanha.html?slug=black-friday` só aparecem de 27/11 a 30/11/2026. Antes disso, a página informa a data de início. Para testar antes do dia, mude as datas da campanha no painel (Promoções).
+- **Barra de anúncios:** os textos do topo são cadastrados no painel (**Anúncios**), com ícone, link, ordem e período. Eles se alternam a cada 5 segundos, com botões para voltar, avançar e pausar; com "reduzir movimento" ligado no sistema, não trocam sozinhos. Links aceitam páginas da loja, âncoras ou endereços `https`.
+- **Busca com sugestões:** a partir de 2 letras, mostra até 6 produtos (foto, nome e preço), bandas e categorias, e leva à página de resultados. Funciona pelo teclado (setas, Enter e Esc).
+- **Relatórios do painel** (**Relatórios**): faturamento, pedidos, ticket médio, itens vendidos e descontos de um período; vendas por dia (ou por mês, acima de 62 dias), por categoria e por forma de pagamento; os 10 mais vendidos e o uso de cupons. Pedidos cancelados ficam fora das somas. Cada bloco tem exportação em CSV (UTF-8, separado por `;`, abre direto no Excel), e há uma planilha com todos os pedidos do período.
+- **Estoque baixo:** o dashboard lista os produtos ativos com 5 unidades ou menos (no vestuário, por tamanho), e o menu **Produtos** mostra quantos são.
+- **Imagens no painel:** os campos de imagem (produto, galeria, campanha, kit e banner) têm um seletor com as imagens que já estão em `public/img`, com busca e filtro por pasta. Para usar uma imagem nova, coloque o arquivo em `public/img/` (com o crédito em `public/img/CREDITOS.md`).
+- **Avise-me quando chegar:** produtos ou tamanhos esgotados aceitam um pedido de aviso por e-mail (um por produto, tamanho e e-mail). O painel lista os pedidos, mostra quando o estoque voltou e marca o cliente como avisado; o e-mail é simulado.
+- **Vendido X vezes nos últimos 30 dias:** aparece na página do produto a partir de 3 unidades vendidas, contando só pedidos não cancelados.
+- **Compartilhamento e buscadores:** a página de produto chega do servidor com título, descrição, Open Graph, Twitter Card e dados estruturados JSON-LD (schema.org/Product). Para gerar endereços absolutos corretos fora do `localhost`, defina `SITE_URL` no `.env`.
+- **Carrinho e favoritos na conta:** sem login, ficam só no navegador. Ao entrar, são juntados aos da conta (para o mesmo produto e tamanho vale a maior quantidade) e passam a ser salvos no banco a cada mudança; assim, aparecem em qualquer aparelho. Ao sair, saem deste navegador, e o pedido esvazia o carrinho salvo.
+- Ao abrir o site numa nova sessão do navegador, o cliente é avisado se algum item do carrinho mudou de preço, esgotou ou teve a quantidade ajustada ao estoque.
+- O checkout pede o **CPF** (com validação dos dígitos verificadores) e permite escolher um **endereço salvo** ou salvar um novo, que pode virar o endereço padrão.
 - A recuperação de senha mostra um link válido por uma hora; nenhum e-mail é enviado.
 - No servidor, senhas usam bcrypt, consultas são parametrizadas, pedidos utilizam transações e acesso administrativo é validado pela sessão.
-- Na demonstração estática, as regras de conta e acesso são exemplos executados no navegador.
+- O `helmet` envia cabeçalhos de segurança, incluindo uma política de conteúdo (CSP) que só libera os arquivos do site, a consulta ao ViaCEP e o player do YouTube. Por isso, as páginas não usam `<script>` inline.
+- Limite de tentativas por IP: 8 logins errados a cada 15 minutos, 5 pedidos de recuperação ou redefinição de senha a cada 15 minutos e 10 cadastros por hora.
 
 ## Problemas comuns
 
@@ -196,10 +230,4 @@ O SQL e os dados da demonstração estática são arquivos independentes. Se alt
 | Acesso ao banco negado | Confira `DB_USER` e `DB_PASSWORD`. |
 | Banco ou tabelas inexistentes | Confira `DB_NAME` e a instalação do SQL. Preserve os dados antes de reinicializar um banco existente. |
 | `EADDRINUSE` na porta 3000 | Encerre a outra instância ou altere `PORT`. |
-| Alterações não aparecem no modo estático | Recarregue a página. Se mudou os dados iniciais, restaure a demonstração pelo painel. |
-
-## Publicação
-
-O workflow [pages.yml](.github/workflows/pages.yml) publica a pasta `public/` quando há um push na `main`. No repositório, a origem do GitHub Pages deve estar configurada como **GitHub Actions**.
-
-Essa publicação hospeda a demonstração estática. A versão com Express e MySQL utiliza um servidor próprio.
+| "Muitas tentativas de login" | O limite de tentativas foi atingido. Aguarde 15 minutos ou reinicie o servidor. |

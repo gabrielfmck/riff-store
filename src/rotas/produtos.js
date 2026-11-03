@@ -6,8 +6,15 @@
 // Rotas públicas do catálogo: vitrine, busca, filtros, detalhes e avaliações.
 const express = require('express');
 const db = require('../banco/conexao');
-const { texto, formatarProduto } = require('../utils/validacao');
+const { texto } = require('../utils/validacao');
+const { formatarLista, rankingVendas, MAIS_VENDIDOS, PRECO_VIGENTE_SQL } = require('../utils/catalogo');
 const { exigirLogin } = require('../middlewares/autenticacao');
+const { limiteAviseMe } = require('../middlewares/limites');
+const { emailValido } = require('../utils/validacao');
+const { carregarPromocoes } = require('../utils/promocoes');
+
+// "Vendido X vezes nos últimos 30 dias" só aparece a partir deste número de unidades.
+const MINIMO_VENDIDOS_EXIBIR = 3;
 
 const router = express.Router();
 
@@ -19,9 +26,8 @@ const SELECT_PRODUTO = `
   FROM produtos p
   JOIN categorias c ON c.id = p.categoria_id`;
 
-// Preço que vale agora (promocional, se a promoção estiver ativa)
-const PRECO_ATUAL = `(CASE WHEN p.preco_promocional IS NOT NULL AND p.promocao_fim > NOW()
-                          THEN p.preco_promocional ELSE p.preco END)`;
+// Preço que vale agora (promoção do produto ou campanha, o menor), calculado no SQL
+const PRECO_ATUAL = `(${PRECO_VIGENTE_SQL})`;
 
 // ORDER BY utiliza esta lista de opções permitidas: o nome recebido na URL nunca entra diretamente no SQL.
 const ORDENACOES = {
@@ -29,7 +35,12 @@ const ORDENACOES = {
   menor: `${PRECO_ATUAL} ASC, p.id`,
   maior: `${PRECO_ATUAL} DESC, p.id`,
   novos: `p.criado_em DESC, p.id`,
-  nome: `p.nome ASC`
+  nome: `p.nome ASC`,
+  // Unidades vendidas no mesmo período usado pelo selo "Mais vendido".
+  vendidos: `(SELECT COALESCE(SUM(i.quantidade), 0) FROM itens_pedido i JOIN pedidos pe ON pe.id = i.pedido_id
+               WHERE i.produto_id = p.id AND pe.status <> 'cancelado'
+                 AND pe.criado_em >= NOW() - INTERVAL ${MAIS_VENDIDOS.dias} DAY) DESC,
+             (p.estoque > 0) DESC, p.id`
 };
 
 // GET /api/categorias
@@ -91,8 +102,18 @@ router.get('/produtos', async (req, res) => {
     params.push(...ids);
   }
   if (req.query.estoque === '1') condicoes.push('p.estoque > 0');
-  if (req.query.promocao === '1') condicoes.push('p.preco_promocional IS NOT NULL AND p.promocao_fim > NOW()');
+  if (req.query.promocao === '1') condicoes.push(`${PRECO_ATUAL} < p.preco`);
   if (req.query.novos === '1') condicoes.push('p.criado_em >= NOW() - INTERVAL 30 DAY');
+  // campanha=slug -> produtos alcançados por uma campanha valendo agora (sem campanha valendo, nenhum).
+  const slugCampanha = texto(req.query.campanha, 80);
+  if (slugCampanha) {
+    const [[ca]] = await db.query(
+      'SELECT alvo, categoria_id, banda FROM campanhas WHERE slug = ? AND ativo = 1 AND inicio <= NOW() AND fim > NOW()', [slugCampanha]
+    );
+    if (!ca) condicoes.push('1 = 0');
+    else if (ca.alvo === 'categoria') { condicoes.push('p.categoria_id = ?'); params.push(ca.categoria_id); }
+    else if (ca.alvo === 'banda') { condicoes.push('p.banda = ?'); params.push(ca.banda); }
+  }
 
   const where = `WHERE ${condicoes.join(' AND ')}`;
   const ordem = ORDENACOES[req.query.ordem] || ORDENACOES.relevancia;
@@ -112,11 +133,87 @@ router.get('/produtos', async (req, res) => {
   );
 
   res.json({
-    produtos: linhas.map(formatarProduto),
+    produtos: await formatarLista(db, linhas),
     total,
     pagina,
     paginas: Math.max(Math.ceil(total / limite), 1),
     faixaPreco: { minimo: Number(faixa.minimo) || 0, maximo: Number(faixa.maximo) || 0 }
+  });
+});
+
+// GET /api/busca/sugestoes?q= -> sugestões rápidas enquanto o cliente digita:
+// até 6 produtos (foto, nome e preço), bandas e categorias com o termo, e o total de resultados.
+router.get('/busca/sugestoes', async (req, res) => {
+  const q = texto(req.query.q, 60);
+  if (q.length < 2) return res.json({ termo: q, produtos: [], bandas: [], categorias: [], total: 0 });
+  const termo = `%${q}%`;
+  const ONDE = `p.ativo = 1 AND (p.nome LIKE ? OR p.banda LIKE ? OR c.nome LIKE ?)`;
+  const [[{ total }]] = await db.query(
+    `SELECT COUNT(*) AS total FROM produtos p JOIN categorias c ON c.id = p.categoria_id WHERE ${ONDE}`, [termo, termo, termo]
+  );
+  // Primeiro os que começam com o termo e os que têm estoque.
+  const [linhas] = await db.query(
+    `${SELECT_PRODUTO} WHERE ${ONDE}
+      ORDER BY (p.nome LIKE ?) DESC, (p.banda LIKE ?) DESC, (p.estoque > 0) DESC, p.destaque DESC, p.nome LIMIT 6`,
+    [termo, termo, termo, `${q}%`, `${q}%`]
+  );
+  const [bandas] = await db.query(
+    `SELECT banda AS nome, COUNT(*) AS total FROM produtos
+      WHERE ativo = 1 AND banda <> 'Riff Store' AND banda LIKE ? GROUP BY banda ORDER BY total DESC LIMIT 3`, [termo]
+  );
+  const [categorias] = await db.query(
+    `SELECT c.nome, c.slug, COUNT(p.id) AS total FROM categorias c
+       JOIN produtos p ON p.categoria_id = c.id AND p.ativo = 1
+      WHERE c.nome LIKE ? GROUP BY c.id LIMIT 3`, [termo]
+  );
+  res.json({
+    termo: q,
+    total,
+    bandas,
+    categorias,
+    produtos: (await formatarLista(db, linhas)).map(p => ({
+      id: p.id, slug: p.slug, nome: p.nome, banda: p.banda, imagem: p.imagem,
+      precoFinal: p.precoFinal, precoOriginal: p.precoOriginal, esgotado: p.estoque <= 0
+    }))
+  });
+});
+
+// GET /api/kits?tipo=kit|visual -> kits ativos com itens, soma dos preços vigentes e economia.
+// Kit cuja economia sumiu (itens já mais baratos por outra promoção) não é exibido.
+router.get('/kits', async (req, res) => {
+  const tipo = ['kit', 'visual'].includes(req.query.tipo) ? req.query.tipo : 'kit';
+  const [kits] = await db.query('SELECT id, nome, slug, descricao, preco, imagem FROM kits WHERE ativo = 1 AND tipo = ? ORDER BY id LIMIT 6', [tipo]);
+  if (!kits.length) return res.json([]);
+  const [itens] = await db.query('SELECT kit_id, produto_id, quantidade FROM kit_itens WHERE kit_id IN (?)', [kits.map(k => k.id)]);
+  const [linhas] = await db.query(`${SELECT_PRODUTO} WHERE p.ativo = 1 AND p.id IN (?)`, [[...new Set(itens.map(i => i.produto_id))]]);
+  const produtos = new Map((await formatarLista(db, linhas)).map(p => [p.id, p]));
+  res.json(kits.map(k => {
+    const doKit = itens.filter(i => i.kit_id === k.id);
+    if (!doKit.every(i => produtos.has(i.produto_id))) return null;
+    const lista = doKit.map(i => ({ ...produtos.get(i.produto_id), quantidadeKit: i.quantidade }));
+    const valor = Math.round(lista.reduce((s, p) => s + p.precoFinal * p.quantidadeKit, 0) * 100) / 100;
+    const preco = Number(k.preco);
+    return { id: k.id, nome: k.nome, slug: k.slug, descricao: k.descricao, imagem: k.imagem, preco, valor,
+      economia: Math.round((valor - preco) * 100) / 100, disponivel: lista.every(p => p.estoque > 0), itens: lista };
+  }).filter(k => k && k.economia > 0));
+});
+
+// GET /api/campanhas/:slug -> dados da campanha, só enquanto ela estiver valendo.
+// Fora do período responde 404 com a situação (agendada ou encerrada) e as datas, para a página explicar.
+router.get('/campanhas/:slug', async (req, res) => {
+  const [[ca]] = await db.query(
+    `SELECT ca.nome, ca.slug, ca.descricao, ca.alvo, ca.banda, ca.percentual, ca.inicio, ca.fim, ca.selo, ca.banner, ca.ativo,
+            c.nome AS categoria_nome, c.slug AS categoria_slug, (ca.inicio > NOW()) AS futura, (ca.fim <= NOW()) AS passada
+       FROM campanhas ca LEFT JOIN categorias c ON c.id = ca.categoria_id WHERE ca.slug = ?`, [texto(req.params.slug, 80)]
+  );
+  if (!ca || !ca.ativo) return res.status(404).json({ erro: 'Campanha não encontrada.' });
+  if (ca.futura || ca.passada) {
+    return res.status(404).json({ erro: ca.futura ? 'Esta campanha ainda não começou.' : 'Esta campanha já terminou.', situacao: ca.futura ? 'agendada' : 'encerrada', nome: ca.nome, inicio: ca.inicio, fim: ca.fim });
+  }
+  res.json({
+    nome: ca.nome, slug: ca.slug, descricao: ca.descricao, percentual: Number(ca.percentual), inicio: ca.inicio, fim: ca.fim,
+    selo: ca.selo, banner: ca.banner,
+    alcance: ca.alvo === 'todos' ? 'Toda a loja' : ca.alvo === 'categoria' ? ca.categoria_nome : `Produtos ${ca.banda}`
   });
 });
 
@@ -125,17 +222,29 @@ router.get('/produtos/destaques', async (req, res) => {
   const [linhas] = await db.query(
     `${SELECT_PRODUTO} WHERE p.ativo = 1 AND p.destaque = 1 ORDER BY (p.estoque > 0) DESC, p.id LIMIT 8`
   );
-  res.json(linhas.map(formatarProduto));
+  res.json(await formatarLista(db, linhas));
+});
+
+// GET /api/produtos/mais-vendidos -> ranking por unidades vendidas (itens_pedido) nos últimos 90 dias
+router.get('/produtos/mais-vendidos', async (req, res) => {
+  const ranking = (await rankingVendas(db)).slice(0, 8);
+  if (!ranking.length) return res.json([]);
+  const [linhas] = await db.query(`${SELECT_PRODUTO} WHERE p.ativo = 1 AND p.id IN (?)`, [ranking.map(r => r.id)]);
+  const porId = new Map((await formatarLista(db, linhas)).map(p => [p.id, p]));
+  // Mantém a ordem do ranking e informa as unidades vendidas de cada produto.
+  res.json(ranking.filter(r => porId.has(r.id)).map(r => ({ ...porId.get(r.id), unidadesVendidas: r.unidades })));
 });
 
 // GET /api/produtos/ofertas -> promoções ativas, da que termina primeiro para a última
 router.get('/produtos/ofertas', async (req, res) => {
   const [linhas] = await db.query(
     `${SELECT_PRODUTO}
-      WHERE p.ativo = 1 AND p.preco_promocional IS NOT NULL AND p.promocao_fim > NOW()
-      ORDER BY p.promocao_fim ASC LIMIT 8`
+      WHERE p.ativo = 1 AND ${PRECO_ATUAL} < p.preco
+      ORDER BY (p.estoque > 0) DESC, (1 - ${PRECO_ATUAL} / p.preco) DESC LIMIT 24`
   );
-  res.json(linhas.map(formatarProduto));
+  // Da oferta que termina primeiro para a última (promoção do produto ou campanha).
+  const ofertas = (await formatarLista(db, linhas)).sort((a, b) => new Date(a.promocaoFim) - new Date(b.promocaoFim));
+  res.json(ofertas.slice(0, 8));
 });
 
 // GET /api/produtos/:slug -> detalhes, avaliações visíveis e produtos relacionados
@@ -156,13 +265,46 @@ router.get('/produtos/:slug', async (req, res) => {
     [linha.id, linha.banda, linha.categoria_id, linha.banda]
   );
 
+  // Unidades vendidas nos últimos 30 dias (pedidos cancelados não contam)
+  const [[vendas]] = await db.query(
+    `SELECT COALESCE(SUM(i.quantidade), 0) AS unidades FROM itens_pedido i JOIN pedidos pe ON pe.id = i.pedido_id
+      WHERE i.produto_id = ? AND pe.status <> 'cancelado' AND pe.criado_em >= NOW() - INTERVAL 30 DAY`, [linha.id]
+  );
+  const vendidos30 = Number(vendas.unidades);
+
+  // Compre junto: outra categoria, de preferência da mesma banda, com estoque e sem repetir os relacionados.
+  // Produtos com tamanho ficam de fora, porque precisariam de uma escolha antes de entrar no carrinho.
+  const [compreJunto] = await db.query(
+    `${SELECT_PRODUTO}
+      WHERE p.ativo = 1 AND p.estoque > 0 AND p.tem_tamanhos = 0 AND p.id <> ? AND p.categoria_id <> ? ${relacionados.length ? 'AND p.id NOT IN (?)' : ''}
+      ORDER BY (p.banda = ?) DESC, (p.banda = 'Riff Store') DESC, p.destaque DESC, p.id LIMIT 2`,
+    relacionados.length
+      ? [linha.id, linha.categoria_id, relacionados.map(r => r.id), linha.banda]
+      : [linha.id, linha.categoria_id, linha.banda]
+  );
+
+  // Kits que contêm este produto, com a soma dos preços vigentes e o preço do kit.
+  const kitsDoProduto = (await carregarPromocoes(db)).kits.filter(k => k.itens.some(i => i.produto_id === linha.id)).slice(0, 2);
+  const idsKits = [...new Set(kitsDoProduto.flatMap(k => k.itens.map(i => i.produto_id)))];
+  const [linhasKits] = idsKits.length ? await db.query(`${SELECT_PRODUTO} WHERE p.ativo = 1 AND p.id IN (?)`, [idsKits]) : [[]];
+  const produtosKits = new Map((await formatarLista(db, linhasKits)).map(p => [p.id, p]));
+  const kits = kitsDoProduto
+    .filter(k => k.itens.every(i => produtosKits.has(i.produto_id)))
+    .map(k => {
+      const itens = k.itens.map(i => ({ ...produtosKits.get(i.produto_id), quantidadeKit: i.quantidade }));
+      const valor = Math.round(itens.reduce((s, i) => s + i.precoFinal * i.quantidadeKit, 0) * 100) / 100;
+      return { id: k.id, nome: k.nome, slug: k.slug, preco: k.preco, valor, economia: Math.round((valor - k.preco) * 100) / 100, itens };
+    })
+    // Só mostra kit que realmente economiza (uma campanha pode deixar os itens mais baratos que o kit).
+    .filter(k => k.economia > 0);
+
   // Informa se o usuário logado pode avaliar (comprou e ainda não avaliou)
   let podeAvaliar = false;
   const usuario = req.session.usuario;
   if (usuario) {
     const [[compra]] = await db.query(
       `SELECT 1 AS ok FROM itens_pedido i JOIN pedidos pe ON pe.id = i.pedido_id
-        WHERE pe.usuario_id = ? AND i.produto_id = ? LIMIT 1`, [usuario.id, linha.id]
+        WHERE pe.usuario_id = ? AND i.produto_id = ? AND pe.status <> 'cancelado' LIMIT 1`, [usuario.id, linha.id]
     );
     const [[jaAvaliou]] = await db.query(
       'SELECT 1 AS ok FROM avaliacoes WHERE usuario_id = ? AND produto_id = ?', [usuario.id, linha.id]
@@ -170,8 +312,12 @@ router.get('/produtos/:slug', async (req, res) => {
     podeAvaliar = !!compra && !jaAvaliou;
   }
 
+  const [produto, ...outros] = await formatarLista(db, [linha, ...relacionados, ...compreJunto]);
   res.json({
-    produto: formatarProduto(linha),
+    produto,
+    vendidos30: vendidos30 >= MINIMO_VENDIDOS_EXIBIR ? vendidos30 : null,
+    compreJunto: outros.slice(relacionados.length),
+    kits,
     avaliacoes: avaliacoes.map(a => ({
       id: a.id, nota: a.nota, comentario: a.comentario, data: a.criado_em,
       // mostra só o primeiro nome e a inicial do sobrenome
@@ -179,7 +325,7 @@ router.get('/produtos/:slug', async (req, res) => {
         ? `${a.nome.split(' ')[0]} ${a.nome.split(' ').slice(-1)[0][0]}.`
         : a.nome
     })),
-    relacionados: relacionados.map(formatarProduto),
+    relacionados: outros.slice(0, relacionados.length),
     podeAvaliar
   });
 });
@@ -196,7 +342,7 @@ router.post('/produtos/:id/avaliacoes', exigirLogin, async (req, res) => {
 
   const [[compra]] = await db.query(
     `SELECT 1 AS ok FROM itens_pedido i JOIN pedidos pe ON pe.id = i.pedido_id
-      WHERE pe.usuario_id = ? AND i.produto_id = ? LIMIT 1`, [req.session.usuario.id, produtoId]
+      WHERE pe.usuario_id = ? AND i.produto_id = ? AND pe.status <> 'cancelado' LIMIT 1`, [req.session.usuario.id, produtoId]
   );
   if (!compra) return res.status(403).json({ erro: 'Apenas clientes que compraram este produto podem avaliá-lo.' });
 
@@ -210,6 +356,33 @@ router.post('/produtos/:id/avaliacoes', exigirLogin, async (req, res) => {
     throw err;
   }
   res.status(201).json({ mensagem: 'Obrigado pela avaliação!' });
+});
+
+// POST /api/avise-me { produtoId, tamanho, email } -> pede aviso quando o produto (ou tamanho) voltar.
+// O e-mail é simulado: o painel lista os pedidos e marca quando o cliente foi avisado.
+router.post('/avise-me', limiteAviseMe, async (req, res) => {
+  const email = texto(req.body.email, 160).toLowerCase();
+  const tamanho = texto(req.body.tamanho, 4).toUpperCase();
+  const [[p]] = await db.query('SELECT id, nome, estoque, tem_tamanhos FROM produtos WHERE id = ? AND ativo = 1', [parseInt(req.body.produtoId, 10) || 0]);
+  if (!p) return res.status(404).json({ erro: 'Produto não encontrado.' });
+
+  const erros = {};
+  if (!emailValido(email)) erros.email = 'Informe um e-mail válido.';
+  let estoque = p.estoque;
+  if (p.tem_tamanhos) {
+    const [[v]] = await db.query('SELECT estoque FROM produto_variacoes WHERE produto_id = ? AND tamanho = ?', [p.id, tamanho]);
+    if (!v) erros.tamanho = 'Escolha o tamanho que você quer.';
+    else estoque = v.estoque;
+  }
+  if (Object.keys(erros).length) return res.status(400).json({ erro: 'Verifique os campos destacados.', campos: erros });
+  if (estoque > 0) return res.status(409).json({ erro: 'Boa notícia: este produto já está disponível. É só adicionar ao carrinho.' });
+
+  // A chave única (produto, tamanho, e-mail) evita pedidos repetidos; repetir não gera erro.
+  await db.query(
+    'INSERT IGNORE INTO avise_me (produto_id, tamanho, email, usuario_id) VALUES (?, ?, ?, ?)',
+    [p.id, p.tem_tamanhos ? tamanho : '', email, req.session.usuario ? req.session.usuario.id : null]
+  );
+  res.status(201).json({ mensagem: `Pronto! Vamos avisar ${email} quando "${p.nome}"${p.tem_tamanhos ? ` no tamanho ${tamanho}` : ''} voltar ao estoque.` });
 });
 
 module.exports = router;

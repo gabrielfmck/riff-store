@@ -61,6 +61,14 @@
               <div class="invalid-feedback"></div>
             </div>
           </div>
+          <div class="row g-3 mb-4">
+            <div class="col-md-5">
+              <label for="cpf" class="form-label">CPF</label>
+              <input type="text" class="form-control" id="cpf" name="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" data-mascara="cpf" required aria-describedby="cpf-ajuda">
+              <div class="invalid-feedback"></div>
+              <div class="form-text" id="cpf-ajuda">Usado só para emitir a nota fiscal (simulada).</div>
+            </div>
+          </div>
           <div class="d-flex justify-content-between">
             <a href="carrinho.html" class="btn btn-rs-sec"><i class="bi bi-arrow-left me-1"></i> Carrinho</a>
             <button type="submit" class="btn btn-rs px-5">Continuar</button>
@@ -70,8 +78,13 @@
         <!-- Etapa 2: endereço -->
         <form class="rs-painel rs-etapa" data-etapa="2" novalidate hidden>
           <h2>Endereço de entrega</h2>
-          <p class="text-secondary small mb-4">Digite o CEP para preencher o endereço automaticamente.</p>
-          <div class="row g-3">
+          <!-- Endereços salvos na conta (preenchidos por checkout.js) -->
+          <fieldset class="mb-4" id="enderecos-salvos" hidden>
+            <legend class="form-label">Seus endereços</legend>
+            <div class="rs-enderecos d-grid gap-2" id="lista-enderecos"></div>
+          </fieldset>
+          <p class="text-secondary small mb-4" id="dica-cep">Digite o CEP para preencher o endereço automaticamente.</p>
+          <div class="row g-3" id="campos-endereco">
             <div class="col-sm-5 col-md-4">
               <label for="cep" class="form-label">CEP</label>
               <input type="text" class="form-control" id="cep" name="cep" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" data-mascara="cep" required>
@@ -109,6 +122,10 @@
               </select>
               <div class="invalid-feedback"></div>
             </div>
+            <div class="col-12 d-grid gap-1" id="opcoes-salvar">
+              <div class="form-check"><input class="form-check-input" type="checkbox" id="salvar-endereco" name="salvarEndereco" value="1" checked><label class="form-check-label" for="salvar-endereco">Salvar este endereço na minha conta</label></div>
+              <div class="form-check"><input class="form-check-input" type="checkbox" id="endereco-padrao" name="enderecoPadrao" value="1"><label class="form-check-label" for="endereco-padrao">Usar como endereço padrão</label></div>
+            </div>
           </div>
           <div class="d-flex justify-content-between mt-4">
             <button type="button" class="btn btn-rs-sec" data-voltar><i class="bi bi-arrow-left me-1"></i> Voltar</button>
@@ -123,9 +140,9 @@
           <fieldset class="rs-pagamento d-grid gap-2 mb-3">
             <legend class="form-label">Forma de pagamento</legend>
             <input type="radio" class="btn-check" name="pagamento" id="pg-pix" value="pix" checked>
-            <label for="pg-pix"><i class="bi bi-qr-code"></i><span><strong>Pix</strong><small>Aprovação imediata</small></span><span class="logos"><img src="img/pagamentos/pix.svg" alt="Pix"></span></label>
+            <label for="pg-pix"><i class="bi bi-qr-code"></i><span><strong>Pix</strong><small id="pix-rotulo">Aprovação imediata</small></span><span class="logos"><img src="img/pagamentos/pix.svg" alt="Pix"></span></label>
             <input type="radio" class="btn-check" name="pagamento" id="pg-cartao" value="cartao">
-            <label for="pg-cartao"><i class="bi bi-credit-card-2-front"></i><span><strong>Cartão de crédito</strong><small>Em até 6x sem juros</small></span><span class="logos"><img src="img/pagamentos/visa.svg" alt="Visa"><img src="img/pagamentos/mastercard.svg" alt="Mastercard"><img src="img/pagamentos/amex.svg" alt="American Express"></span></label>
+            <label for="pg-cartao"><i class="bi bi-credit-card-2-front"></i><span><strong>Cartão de crédito</strong><small id="cartao-rotulo">Parcelamento no cartão</small></span><span class="logos"><img src="img/pagamentos/visa.svg" alt="Visa"><img src="img/pagamentos/mastercard.svg" alt="Mastercard"><img src="img/pagamentos/amex.svg" alt="American Express"></span></label>
             <input type="radio" class="btn-check" name="pagamento" id="pg-boleto" value="boleto">
             <label for="pg-boleto"><i class="bi bi-upc-scan"></i><span><strong>Boleto bancário</strong><small>Vence em 3 dias úteis</small></span><span class="logos"><img src="img/pagamentos/boleto.svg" alt="Boleto"></span></label>
           </fieldset>
@@ -187,6 +204,13 @@
             <button type="button" class="btn btn-rs-sec" data-voltar><i class="bi bi-arrow-left me-1"></i> Voltar</button>
             <button type="button" class="btn btn-rs btn-lg px-5" id="confirmar"><i class="bi bi-lock-fill me-2"></i>Confirmar pedido</button>
           </div>
+          <!-- Selos próprios e fictícios da loja (não representam certificadoras reais) -->
+          <ul class="rs-selos-compra" aria-label="Garantias da Riff Store">
+            <li><img src="img/selos/compra-segura.svg" alt="Compra segura" width="168" height="52"></li>
+            <li><img src="img/selos/dados-protegidos.svg" alt="Dados protegidos: o cartão não é guardado" width="168" height="52"></li>
+            <li><img src="img/selos/troca-garantida.svg" alt="Troca garantida: primeira troca grátis em 30 dias" width="168" height="52"></li>
+          </ul>
+          <p class="small text-secondary text-center mb-0">Projeto acadêmico: o pagamento é simulado e nenhum valor é cobrado.</p>
         </section>
       </div>
 
@@ -195,36 +219,26 @@
           <h2 id="titulo-resumo">Seu pedido</h2>
           <ul class="list-unstyled mb-3" id="resumo-itens"></ul>
           <div class="rs-resumo-linha"><span>Subtotal</span><strong id="subtotal"></strong></div>
+          <div id="linhas-promocoes"></div>
           <div class="rs-resumo-linha rs-resumo-desconto" id="linha-desconto" hidden><span>Desconto (<span id="desconto-cupom"></span>)</span><strong id="desconto"></strong></div>
-          <div class="rs-resumo-linha"><span>Frete</span><strong id="frete"></strong></div>
+          <div class="rs-resumo-linha"><span>Frete <span class="small text-secondary" id="frete-destino"></span></span><strong id="frete"></strong></div>
+          <div class="rs-resumo-linha rs-resumo-desconto" id="linha-pix" hidden><span>Desconto Pix (<span id="pix-percentual"></span>%)</span><strong id="desconto-pix"></strong></div>
+          <div class="rs-resumo-linha" id="linha-juros" hidden><span>Juros do parcelamento</span><strong id="juros"></strong></div>
           <div class="rs-resumo-linha rs-resumo-total"><span>Total</span><span id="total"></span></div>
+          <p class="small text-secondary mb-0" id="resumo-prazo" aria-live="polite"></p>
+          <p class="small text-danger mb-0" id="resumo-avisos" role="status"></p>
         </aside>
       </div>
     </div>
 
-    <!-- Pedido confirmado -->
-    <section class="rs-painel text-center py-5 mx-auto" style="max-width:640px" id="sucesso" hidden aria-live="polite">
-      <div class="rs-sucesso-icone"><i class="bi bi-check-lg"></i></div>
-      <h2 class="display-5">Pedido confirmado!</h2>
-      <p class="lead">Seu pedido <strong id="sucesso-numero"></strong> foi registrado com sucesso.</p>
-      <p class="text-secondary" id="sucesso-pagamento"></p>
-      <div class="d-flex justify-content-center gap-2 flex-wrap mt-4">
-        <a href="conta.html" class="btn btn-rs">Acompanhar meus pedidos</a>
-        <a href="produtos.html" class="btn btn-rs-sec">Continuar comprando</a>
-      </div>
-    </section>
   </main>
 
   <!-- O rodapé é compartilhado e recebe os contatos e redes sociais das configurações. -->
   <footer id="rodape"></footer>
 
-  <!-- Dependências primeiro, dados/API depois, app.js antes do controlador específico da página. -->
+  <!-- Bibliotecas primeiro e app.js antes do controlador específico da página. -->
   <script src="vendor/jquery/jquery.min.js"></script>
   <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-  <script src="js/compartilhado/config.js"></script>
-  <script src="js/compartilhado/fotos.js"></script>
-  <script src="js/demo/dados.js"></script>
-  <script src="js/demo/api-local.js"></script>
   <script src="js/compartilhado/app.js"></script>
   <script src="js/paginas/checkout.js"></script>
 </body>

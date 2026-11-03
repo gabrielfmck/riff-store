@@ -35,6 +35,10 @@
           <nav class="nav flex-column rs-conta-menu" role="tablist" aria-label="Seções da conta">
             <button class="nav-link active" id="aba-pedidos" data-bs-toggle="tab" data-bs-target="#painel-pedidos" type="button" role="tab" aria-controls="painel-pedidos" aria-selected="true"><i class="bi bi-box-seam"></i> Meus pedidos</button>
             <button class="nav-link" id="aba-dados" data-bs-toggle="tab" data-bs-target="#painel-dados" type="button" role="tab" aria-controls="painel-dados" aria-selected="false"><i class="bi bi-person-gear"></i> Meus dados</button>
+            <button class="nav-link" id="aba-enderecos" data-bs-toggle="tab" data-bs-target="#painel-enderecos" type="button" role="tab" aria-controls="painel-enderecos" aria-selected="false"><i class="bi bi-geo-alt"></i> Endereços</button>
+            <button class="nav-link" id="aba-favoritos" data-bs-toggle="tab" data-bs-target="#painel-favoritos" type="button" role="tab" aria-controls="painel-favoritos" aria-selected="false"><i class="bi bi-heart"></i> Favoritos</button>
+            <button class="nav-link" id="aba-seguranca" data-bs-toggle="tab" data-bs-target="#painel-seguranca" type="button" role="tab" aria-controls="painel-seguranca" aria-selected="false"><i class="bi bi-shield-lock"></i> Senha e segurança</button>
+            <a class="nav-link" href="rastrear.html"><i class="bi bi-truck"></i> Rastrear um pedido</a>
             <a class="nav-link" href="admin.html" id="link-admin" hidden><i class="bi bi-speedometer2"></i> Painel administrativo</a>
             <button class="nav-link text-danger" type="button" data-sair><i class="bi bi-box-arrow-right"></i> Sair</button>
           </nav>
@@ -48,7 +52,7 @@
 
           <section class="tab-pane fade" id="painel-dados" role="tabpanel" aria-labelledby="aba-dados" tabindex="0">
             <h2 class="mb-4">Meus dados</h2>
-  <!-- Labels associados aos IDs e feedbacks permitem identificar e corrigir cada campo. -->
+            <!-- Labels associados aos IDs e feedbacks permitem identificar e corrigir cada campo. -->
             <form id="form-dados" class="rs-painel" novalidate>
               <div class="row g-3">
                 <div class="col-md-6">
@@ -59,29 +63,58 @@
                 <div class="col-md-6">
                   <label for="conta-email" class="form-label">E-mail</label>
                   <input type="email" class="form-control" id="conta-email" readonly aria-describedby="ajuda-email">
-                  <div class="form-text" id="ajuda-email">O e-mail é usado no login e não pode ser alterado.</div>
+                  <div class="invalid-feedback"></div><div class="form-text" id="ajuda-email">O e-mail é usado no login e não pode ser alterado.</div>
                 </div>
                 <div class="col-md-6">
                   <label for="conta-telefone" class="form-label">Telefone</label>
                   <input type="tel" class="form-control" id="conta-telefone" name="telefone" data-mascara="telefone" autocomplete="tel">
                   <div class="invalid-feedback"></div>
                 </div>
+                <div class="col-md-6">
+                  <label for="conta-cpf" class="form-label">CPF</label>
+                  <input type="text" class="form-control" id="conta-cpf" name="cpf" data-mascara="cpf" inputmode="numeric" placeholder="000.000.000-00" aria-describedby="ajuda-cpf">
+                  <div class="invalid-feedback"></div><div class="form-text" id="ajuda-cpf">Usado para preencher o checkout (nota fiscal simulada).</div>
+                </div>
               </div>
-              <hr class="my-4">
-              <h3 class="h4">Alterar senha <span class="text-secondary fs-6 text-capitalize" style="font-family:var(--rs-fonte-texto)">(opcional)</span></h3>
+              <button type="submit" class="btn btn-rs mt-4">Salvar dados</button>
+            </form>
+          </section>
+
+          <section class="tab-pane fade" id="painel-enderecos" role="tabpanel" aria-labelledby="aba-enderecos" tabindex="0">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+              <h2 class="mb-0">Endereços</h2>
+              <button type="button" class="btn btn-rs" id="novo-endereco"><i class="bi bi-plus-lg me-1"></i> Novo endereço</button>
+            </div>
+            <div class="row g-3" id="lista-enderecos"></div>
+          </section>
+
+          <section class="tab-pane fade" id="painel-favoritos" role="tabpanel" aria-labelledby="aba-favoritos" tabindex="0">
+            <h2 class="mb-4">Favoritos</h2>
+            <div class="row row-cols-2 row-cols-md-3 g-3" id="conta-favoritos"></div>
+          </section>
+
+          <section class="tab-pane fade" id="painel-seguranca" role="tabpanel" aria-labelledby="aba-seguranca" tabindex="0">
+            <h2 class="mb-4">Senha e segurança</h2>
+            <form id="form-senha" class="rs-painel" novalidate>
               <div class="row g-3">
                 <div class="col-md-6">
                   <label for="senha-atual" class="form-label">Senha atual</label>
-                  <input type="password" class="form-control" id="senha-atual" name="senhaAtual" autocomplete="current-password">
+                  <input type="password" class="form-control" id="senha-atual" name="senhaAtual" autocomplete="current-password" required>
                   <div class="invalid-feedback"></div>
                 </div>
+                <div class="col-md-6"></div>
                 <div class="col-md-6">
                   <label for="nova-senha" class="form-label">Nova senha</label>
-                  <input type="password" class="form-control" id="nova-senha" name="novaSenha" autocomplete="new-password" minlength="6">
+                  <input type="password" class="form-control" id="nova-senha" name="novaSenha" autocomplete="new-password" minlength="6" required aria-describedby="ajuda-senha">
+                  <div class="invalid-feedback"></div><div class="form-text" id="ajuda-senha">Pelo menos 6 caracteres.</div>
+                </div>
+                <div class="col-md-6">
+                  <label for="nova-senha2" class="form-label">Repita a nova senha</label>
+                  <input type="password" class="form-control" id="nova-senha2" name="novaSenha2" autocomplete="new-password" required>
                   <div class="invalid-feedback"></div>
                 </div>
               </div>
-              <button type="submit" class="btn btn-rs mt-4">Salvar alterações</button>
+              <button type="submit" class="btn btn-rs mt-4">Trocar senha</button>
             </form>
           </section>
         </div>
@@ -89,16 +122,78 @@
     </div>
   </main>
 
+  <!-- Cadastro e edição de endereço -->
+  <div class="modal fade" id="modal-endereco" tabindex="-1" aria-labelledby="titulo-modal-endereco" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <form class="modal-content" id="form-endereco" novalidate>
+        <div class="modal-header">
+          <h2 class="modal-title h3" id="titulo-modal-endereco">Novo endereço</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+                <div class="col-md-4">
+                  <label for="end-apelido" class="form-label">Apelido</label>
+                  <input class="form-control" id="end-apelido" name="apelido" maxlength="40" placeholder="Casa, Trabalho...">
+                  <div class="invalid-feedback"></div>
+                </div>
+                <div class="col-md-8">
+                  <label for="end-destinatario" class="form-label">Quem recebe</label>
+                  <input class="form-control" id="end-destinatario" name="destinatario" maxlength="120" autocomplete="name">
+                  <div class="invalid-feedback"></div>
+                </div>
+                <div class="col-md-4">
+                  <label for="end-cep" class="form-label">CEP *</label>
+                  <input class="form-control" id="end-cep" name="cep" data-mascara="cep" inputmode="numeric" autocomplete="postal-code" required>
+                  <div class="invalid-feedback"></div><div class="form-text" id="end-cep-status" aria-live="polite"></div>
+                </div>
+                <div class="col-md-8">
+                  <label for="end-endereco" class="form-label">Endereço *</label>
+                  <input class="form-control" id="end-endereco" name="endereco" maxlength="160" autocomplete="address-line1" required>
+                  <div class="invalid-feedback"></div>
+                </div>
+                <div class="col-4 col-md-3">
+                  <label for="end-numero" class="form-label">Número *</label>
+                  <input class="form-control" id="end-numero" name="numero" maxlength="10" required>
+                  <div class="invalid-feedback"></div>
+                </div>
+                <div class="col-8 col-md-4">
+                  <label for="end-complemento" class="form-label">Complemento</label>
+                  <input class="form-control" id="end-complemento" name="complemento" maxlength="80" autocomplete="address-line2">
+                  <div class="invalid-feedback"></div>
+                </div>
+                <div class="col-md-5">
+                  <label for="end-bairro" class="form-label">Bairro *</label>
+                  <input class="form-control" id="end-bairro" name="bairro" maxlength="80" required>
+                  <div class="invalid-feedback"></div>
+                </div>
+                <div class="col-8">
+                  <label for="end-cidade" class="form-label">Cidade *</label>
+                  <input class="form-control" id="end-cidade" name="cidade" maxlength="80" autocomplete="address-level2" required>
+                  <div class="invalid-feedback"></div>
+                </div>
+                <div class="col-4">
+                  <label for="end-uf" class="form-label">UF *</label>
+                  <select class="form-select" id="end-uf" name="uf" autocomplete="address-level1" required><option value="">UF</option></select>
+                  <div class="invalid-feedback"></div>
+                </div>
+            <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="end-padrao" name="padrao"><label class="form-check-label" for="end-padrao">Usar como endereço padrão</label></div></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-rs-sec" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-rs">Salvar endereço</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- O rodapé é compartilhado e recebe os contatos e redes sociais das configurações. -->
   <footer id="rodape"></footer>
 
-  <!-- Dependências primeiro, dados/API depois, app.js antes do controlador específico da página. -->
+  <!-- Bibliotecas primeiro e app.js antes do controlador específico da página. -->
   <script src="vendor/jquery/jquery.min.js"></script>
   <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-  <script src="js/compartilhado/config.js"></script>
-  <script src="js/compartilhado/fotos.js"></script>
-  <script src="js/demo/dados.js"></script>
-  <script src="js/demo/api-local.js"></script>
   <script src="js/compartilhado/app.js"></script>
   <script src="js/paginas/conta.js"></script>
 </body>

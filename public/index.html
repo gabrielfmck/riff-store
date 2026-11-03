@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Página inicial: carrossel, categorias, destaques, ofertas e seções institucionais. Os depoimentos e números comerciais são fictícios para a demonstração. -->
+<!-- Página inicial: carrossel de banners do painel, categorias, mais vendidos, ofertas, kits, "compre o visual" e depoimentos reais. home.js busca tudo na API. -->
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
@@ -23,78 +23,29 @@
   <main id="conteudo">
     <!-- Banner em carrossel -->
     <section class="rs-hero" aria-label="Destaques da loja">
-      <div id="rs-carrossel" class="carousel slide carousel-fade" data-bs-ride="carousel" data-bs-interval="7000">
-        <div class="carousel-indicators">
-          <button type="button" data-bs-target="#rs-carrossel" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Slide 1: Mais que produtos"></button>
-          <button type="button" data-bs-target="#rs-carrossel" data-bs-slide-to="1" aria-label="Slide 2: Vinis"></button>
-          <button type="button" data-bs-target="#rs-carrossel" data-bs-slide-to="2" aria-label="Slide 3: Ofertas"></button>
-        </div>
-        <div class="carousel-inner">
+      <div id="rs-carrossel" class="carousel slide carousel-fade">
+        <div class="carousel-indicators" id="rs-carrossel-indicadores"></div>
+        <div class="carousel-inner" id="rs-carrossel-slides">
+          <!-- Slide reserva, usado se a API não responder; os banners do painel substituem este conteúdo. -->
           <div class="carousel-item active">
             <div class="rs-slide rs-slide-show">
-              <div class="rs-slide-bg" data-bg-foto="show-luzes-vermelhas" role="img" aria-label="Público em um show de rock sob luzes vermelhas"></div>
+              <div class="rs-slide-bg" style="background-image:url('img/fotos/show-luzes-vermelhas.jpg')" role="img" aria-label="Público em um show de rock sob luzes vermelhas"></div>
               <div class="container">
                 <div class="col-lg-8 col-xl-7">
-                  <span class="rs-kicker claro rs-anima">Nova coleção 2026</span>
-                  <h1 class="rs-hero-titulo rs-anima">Mais que produtos, <span>é rock</span> na sua vida.</h1>
-                  <p class="lead rs-anima">Camisetas, vinis, CDs, pôsteres e acessórios das bandas que fizeram (e fazem) história.</p>
-                  <div class="d-flex flex-wrap gap-2 mt-4 rs-anima">
+                  <span class="rs-kicker claro">Nova coleção 2026</span>
+                  <h1 class="rs-hero-titulo">Mais que produtos, <span>é rock</span> na sua vida.</h1>
+                  <p class="lead">Camisetas, vinis, CDs, pôsteres e acessórios das bandas que fizeram (e fazem) história.</p>
+                  <div class="d-flex flex-wrap gap-2 mt-4">
                     <a href="produtos.html" class="btn btn-rs btn-lg">Ver produtos <i class="bi bi-arrow-right ms-1"></i></a>
                     <a href="produtos.html?promocao=1" class="btn btn-outline-light btn-rs-claro btn-lg">Ofertas da semana</a>
                   </div>
-                  <div class="rs-hero-selo rs-anima">
-                    <div class="avatares" aria-hidden="true">
-                      <span style="background:#b01116">JS</span><span style="background:#333">MS</span><span style="background:#8c0d11">CL</span><span style="background:#555">AP</span>
-                    </div>
-                    <span><span class="rs-estrelas"><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i></span><br>+2.000 fãs de rock já compraram aqui</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="carousel-item">
-            <div class="rs-slide rs-slide-vinil">
-              <div class="rs-slide-bg" data-bg-foto="toca-discos" role="img" aria-label="Toca-discos tocando um vinil"></div>
-              <div class="container">
-                <div class="row align-items-center g-5">
-                  <div class="col-lg-6">
-                    <span class="rs-kicker claro rs-anima">Vinis 180 gramas</span>
-                    <h2 class="rs-hero-titulo rs-anima">O som que <span>gira</span> de verdade.</h2>
-                    <p class="lead rs-anima">Clássicos remasterizados com capa gatefold e lista de faixas na página de cada disco.</p>
-                    <div class="d-flex flex-wrap gap-2 mt-4 rs-anima">
-                      <a href="produtos.html?categoria=vinil" class="btn btn-rs btn-lg">Ver discos de vinil</a>
-                      <a href="produtos.html?categoria=cds" class="btn btn-outline-light btn-rs-claro btn-lg">CDs</a>
-                    </div>
-                  </div>
-                  <div class="col-lg-6 d-none d-lg-block">
-                    <div class="rs-vinil-giro" aria-hidden="true">
-                      <img class="disco" src="img/fotos/disco-banner.webp" alt="" width="820" height="820">
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="carousel-item">
-            <div class="rs-slide rs-slide-oferta">
-              <div class="rs-slide-bg" data-bg-foto="guitarrista-pb" role="img" aria-label="Guitarrista tocando no palco"></div>
-              <div class="container">
-                <div class="row align-items-center g-5">
-                  <div class="col-lg-6">
-                    <span class="rs-kicker claro rs-anima">Ofertas por tempo limitado</span>
-                    <h2 class="rs-hero-titulo rs-anima">Até <span id="rs-hero-desconto">30%</span> off no merch.</h2>
-                    <p class="lead rs-anima">Quando o cronômetro zerar, a oferta sai do ar. Corre!</p>
-                    <div class="rs-anima mb-4" id="rs-hero-contagem"></div>
-                    <a href="produtos.html?promocao=1" class="btn btn-rs btn-lg rs-anima">Aproveitar ofertas</a>
-                  </div>
-                  <div class="col-lg-6 d-none d-lg-block">
-                    <img src="img/fotos/produtos/camiseta-rolling-stones-tattoo-you.jpg" class="rs-oferta-hero-img" alt="Produto em promoção" id="rs-hero-oferta-img">
-                  </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
+        <!-- Pausa da troca automática (WCAG 2.2.2) -->
+        <button type="button" class="rs-carrossel-pausa" id="rs-carrossel-pausa" aria-label="Pausar troca automática dos banners" aria-pressed="false" hidden><i class="bi bi-pause-fill" aria-hidden="true"></i></button>
         <button class="carousel-control-prev" type="button" data-bs-target="#rs-carrossel" data-bs-slide="prev">
           <span class="carousel-control-prev-icon" aria-hidden="true"></span><span class="visually-hidden">Slide anterior</span>
         </button>
@@ -106,18 +57,19 @@
     </section>
 
     <!-- Faixa rolante de bandas -->
-    <div class="rs-marquee" aria-label="Bandas do catálogo">
+    <div class="rs-marquee" role="region" aria-label="Bandas do catálogo">
       <div class="rs-marquee-trilho" id="rs-marquee"></div>
+      <button type="button" class="rs-marquee-pausa" id="rs-marquee-pausa" aria-label="Pausar a faixa de bandas" aria-pressed="false"><i class="bi bi-pause-fill" aria-hidden="true"></i></button>
     </div>
 
     <!-- Benefícios -->
     <section class="rs-beneficios" aria-label="Vantagens da loja">
       <div class="container">
         <div class="row row-cols-2 row-cols-lg-4">
-          <div class="col"><div class="rs-beneficio"><i class="bi bi-truck" aria-hidden="true"></i><div><strong>Frete grátis</strong><span>acima de R$ 299</span></div></div></div>
+          <div class="col"><div class="rs-beneficio"><i class="bi bi-truck" aria-hidden="true"></i><div><strong>Frete grátis</strong><span id="beneficio-frete">acima de R$ 299</span></div></div></div>
           <div class="col"><div class="rs-beneficio"><i class="bi bi-arrow-repeat" aria-hidden="true"></i><div><strong>Troca fácil</strong><span>em até 30 dias</span></div></div></div>
           <div class="col"><div class="rs-beneficio"><i class="bi bi-vinyl" aria-hidden="true"></i><div><strong>Vinil protegido</strong><span>embalagem reforçada</span></div></div></div>
-          <div class="col"><div class="rs-beneficio"><i class="bi bi-credit-card" aria-hidden="true"></i><div><strong>Até 6x sem juros</strong><span>ou desconto no Pix</span></div></div></div>
+          <div class="col"><div class="rs-beneficio"><i class="bi bi-credit-card" aria-hidden="true"></i><div><strong id="beneficio-parcelas">Até 6x sem juros</strong><span id="beneficio-pix">ou desconto no Pix</span></div></div></div>
         </div>
       </div>
     </section>
@@ -139,8 +91,8 @@
     <section class="rs-secao pt-0" aria-labelledby="titulo-destaques">
       <div class="container">
         <div class="rs-secao-titulo">
-          <div><span class="rs-kicker">Os mais pedidos</span><h2 id="titulo-destaques">Destaques</h2></div>
-          <a href="produtos.html" class="rs-link-seta">Ver catálogo completo <i class="bi bi-arrow-right"></i></a>
+          <div><span class="rs-kicker">Os mais pedidos dos últimos 90 dias</span><h2 id="titulo-destaques">Mais vendidos</h2></div>
+          <a href="produtos.html?ordem=vendidos" class="rs-link-seta">Ver todos os mais vendidos <i class="bi bi-arrow-right"></i></a>
         </div>
         <div class="row g-3 g-lg-4 row-cols-2 row-cols-lg-4" id="rs-destaques"></div>
       </div>
@@ -182,6 +134,16 @@
       </div>
     </section>
 
+    <!-- Kits e combos com preço próprio -->
+    <section class="rs-secao" id="secao-kits" hidden aria-labelledby="titulo-kits">
+      <div class="container">
+        <div class="rs-secao-titulo">
+          <div><span class="rs-kicker">Leve o conjunto</span><h2 id="titulo-kits">Kits e combos</h2></div>
+        </div>
+        <div class="row g-3 g-lg-4" id="rs-kits"></div>
+      </div>
+    </section>
+
     <!-- Lançamentos -->
     <section class="rs-secao" aria-labelledby="titulo-novos">
       <div class="container">
@@ -191,6 +153,11 @@
         </div>
         <div class="row g-3 g-lg-4 row-cols-2 row-cols-lg-4" id="rs-novos"></div>
       </div>
+    </section>
+
+    <!-- Compre o visual: camiseta + acessórios com preço de kit -->
+    <section class="rs-secao pt-0" id="secao-visual" hidden aria-labelledby="titulo-visual">
+      <div class="container" id="rs-visual"></div>
     </section>
 
     <!-- Galeria -->
@@ -219,35 +186,12 @@
         <div class="row align-items-end g-4 mb-4">
           <div class="col-lg-7"><span class="rs-kicker">Avaliações</span><h2 id="titulo-depoimentos" class="mt-2 mb-0">Quem comprou, aprovou</h2></div>
           <div class="col-lg-5">
-            <div class="rs-nota-loja justify-content-lg-end">
-              <span class="valor">4,9</span>
-              <div><span class="rs-estrelas fs-5"><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i></span><br><small class="text-secondary">média de 1.248 avaliações de clientes</small></div>
-            </div>
+            <div class="rs-nota-loja justify-content-lg-end" id="nota-loja"></div>
           </div>
         </div>
-        <div class="row g-4">
-          <div class="col-md-4">
-            <article class="rs-depoimento">
-              <span class="rs-estrelas"><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i></span>
-              <p>O vinil do Pink Floyd chegou impecável, com cantoneira e plástico protetor. Dá pra ver que quem embala também coleciona.</p>
-              <div class="autor"><span class="rs-avatar">J</span><div><strong>João S.</strong><small>Monte Carmelo – MG</small></div></div>
-            </article>
-          </div>
-          <div class="col-md-4">
-            <article class="rs-depoimento">
-              <span class="rs-estrelas"><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i></span>
-              <p>Comprei a camiseta do Queen para ir ao show e recebi em três dias. A malha é ótima e a estampa não saiu na lavagem.</p>
-              <div class="autor"><span class="rs-avatar" style="background:#333">M</span><div><strong>Maria S.</strong><small>Uberlândia – MG</small></div></div>
-            </article>
-          </div>
-          <div class="col-md-4">
-            <article class="rs-depoimento">
-              <span class="rs-estrelas"><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-half"></i></span>
-              <p>Precisei trocar o tamanho e foi tudo pelo site, sem dor de cabeça. Atendimento rápido e de quem entende de rock.</p>
-              <div class="autor"><span class="rs-avatar" style="background:#8c0d11">C</span><div><strong>Carlos L.</strong><small>Belo Horizonte – MG</small></div></div>
-            </article>
-          </div>
-        </div>
+        <!-- Avaliações reais de clientes que compraram (nota 4 ou 5), carregadas por home.js -->
+        <div class="row g-4" id="rs-depoimentos"></div>
+        <p class="small text-secondary mt-3 mb-0">Avaliações publicadas por clientes que compraram os produtos. Todas passam pela moderação da loja.</p>
       </div>
     </section>
 
@@ -284,13 +228,9 @@
   <!-- O rodapé é compartilhado e recebe os contatos e redes sociais das configurações. -->
   <footer id="rodape"></footer>
 
-  <!-- Dependências primeiro, dados/API depois, app.js antes do controlador específico da página. -->
+  <!-- Bibliotecas primeiro e app.js antes do controlador específico da página. -->
   <script src="vendor/jquery/jquery.min.js"></script>
   <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-  <script src="js/compartilhado/config.js"></script>
-  <script src="js/compartilhado/fotos.js"></script>
-  <script src="js/demo/dados.js"></script>
-  <script src="js/demo/api-local.js"></script>
   <script src="js/compartilhado/app.js"></script>
   <script src="js/paginas/home.js"></script>
 </body>

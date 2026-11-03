@@ -6,19 +6,51 @@
 /*
  * Riff Store: Merch & Vinis de Rock
  * Servidor Express: entrega as páginas (pasta public) e a API REST (/api).
- * O modo automático em public/js/compartilhado/config.js detecta esta API.
  */
 require('dotenv').config({ quiet: true });
 const path = require('path');
 const express = require('express');
 const session = require('express-session');
+const helmet = require('helmet');
 const db = require('./src/banco/conexao');
 const databaseErrorMessage = require('./src/banco/erros');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
+const SEGREDO_PADRAO = ['', 'troque-este-segredo'];
+if (SEGREDO_PADRAO.includes(process.env.SESSION_SECRET || '')) {
+  console.warn('Aviso: SESSION_SECRET não foi definido no .env. Usando um segredo de desenvolvimento; gere um novo antes de publicar.');
+}
+
 app.disable('x-powered-by');
+
+// Cabeçalhos de segurança. A CSP só libera o que o site usa: arquivos próprios,
+// a consulta de CEP (ViaCEP) e o player do YouTube sem cookies.
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      scriptSrcAttr: ["'none'"],
+      // Atributos style="" do HTML e estilos aplicados pelo Bootstrap/jQuery
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", 'data:'],
+      fontSrc: ["'self'", 'data:'],
+      connectSrc: ["'self'", 'https://viacep.com.br'],
+      frameSrc: ['https://www.youtube-nocookie.com'],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      frameAncestors: ["'self'"],
+      // O projeto roda em http://localhost; forçar https quebraria os arquivos locais.
+      upgradeInsecureRequests: null
+    }
+  },
+  // O player do YouTube exige saber a origem da página que o incorporou.
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
+}));
+
 // Converte o corpo JSON em req.body e limita o tamanho aceito da requisição.
 app.use(express.json({ limit: '100kb' }));
 
@@ -36,8 +68,11 @@ app.use(session({
 // Por exemplo, /login em autenticacao.js passa a ser /api/auth/login.
 app.use('/api/auth', require('./src/rotas/autenticacao'));
 app.use('/api/pedidos', require('./src/rotas/pedidos'));
+app.use('/api/enderecos', require('./src/rotas/enderecos'));
+app.use('/api/favoritos', require('./src/rotas/favoritos'));
 app.use('/api/admin', require('./src/rotas/admin'));
 app.use('/api', require('./src/rotas/produtos'));
+app.use('/api', require('./src/rotas/carrinho'));
 app.use('/api', require('./src/rotas/site'));
 
 app.use('/api', (req, res) => res.status(404).json({ erro: 'Rota não encontrada.' }));
@@ -45,6 +80,9 @@ app.use('/api', (req, res) => res.status(404).json({ erro: 'Rota não encontrada
 // Páginas -----------------------------------------------------------
 // A API é registrada primeiro para que um endereço /api desconhecido receba JSON, e não uma página HTML.
 // Caminhos sem /api são atendidos pelos HTML, CSS, JavaScript e imagens de public/.
+// A página de produto recebe título, descrição, Open Graph e JSON-LD gerados no servidor,
+// porque robôs de busca e de redes sociais não executam o JavaScript da página.
+app.get(['/produto.html', '/produto'], require('./src/rotas/paginas').paginaProduto);
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 app.use((req, res) => res.status(404).sendFile(path.join(__dirname, 'public', '404.html')));
 
@@ -67,6 +105,9 @@ async function start() {
     app.listen(PORT, () => {
       console.log(`Riff Store rodando em http://localhost:${PORT}`);
     });
+    // A cada minuto, cancela Pix e boletos vencidos e devolve os itens ao estoque.
+    const { expirarPagamentos } = require('./src/utils/pagamentos');
+    setInterval(() => expirarPagamentos(db).catch(err => console.error('Expiração de pagamentos:', err.message)), 60 * 1000).unref();
   } catch (err) {
     console.error('Não foi possível iniciar a Riff Store:', databaseErrorMessage(err) || err.message || err.code || err);
     await db.end();

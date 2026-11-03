@@ -10,12 +10,14 @@ const bcrypt = require('bcryptjs');
 const db = require('../banco/conexao');
 const { texto, emailValido, telefoneValido } = require('../utils/validacao');
 const { exigirLogin } = require('../middlewares/autenticacao');
+const { cpfValido, formatarCpf } = require('../utils/pagamentos');
+const { limiteLogin, limiteCadastro, limiteRecuperacao } = require('../middlewares/limites');
 
 const router = express.Router();
 
 // Dados do usuário guardados na sessão (nunca a senha)
 function dadosSessao(u) {
-  return { id: u.id, nome: u.nome, email: u.email, telefone: u.telefone, perfil: u.perfil };
+  return { id: u.id, nome: u.nome, email: u.email, telefone: u.telefone, cpf: u.cpf || null, perfil: u.perfil };
 }
 
 // Cria uma nova sessão (evita fixação de sessão) e guarda o usuário nela
@@ -36,7 +38,7 @@ router.get('/me', (req, res) => {
 });
 
 // POST /api/auth/cadastro
-router.post('/cadastro', async (req, res) => {
+router.post('/cadastro', limiteCadastro, async (req, res) => {
   const nome = texto(req.body.nome, 120);
   const email = texto(req.body.email, 160).toLowerCase();
   const telefone = texto(req.body.telefone, 20);
@@ -65,7 +67,7 @@ router.post('/cadastro', async (req, res) => {
 });
 
 // POST /api/auth/login
-router.post('/login', async (req, res) => {
+router.post('/login', limiteLogin, async (req, res) => {
   const email = texto(req.body.email, 160).toLowerCase();
   const senha = String(req.body.senha || '');
   if (!email || !senha) return res.status(400).json({ erro: 'Informe e-mail e senha.' });
@@ -94,9 +96,11 @@ router.put('/conta', exigirLogin, async (req, res) => {
   const telefone = texto(req.body.telefone, 20);
   const senhaAtual = String(req.body.senhaAtual || '');
   const novaSenha = String(req.body.novaSenha || '');
+  const cpf = texto(req.body.cpf, 14);
 
   const erros = {};
   if (nome.length < 3) erros.nome = 'Informe seu nome completo.';
+  if (cpf && !cpfValido(cpf)) erros.cpf = 'Informe um CPF válido.';
   if (telefone && !telefoneValido(telefone)) erros.telefone = 'Informe um telefone com DDD.';
   if (novaSenha && novaSenha.length < 6) erros.novaSenha = 'A nova senha deve ter pelo menos 6 caracteres.';
   if (Object.keys(erros).length) return res.status(400).json({ erro: 'Verifique os campos destacados.', campos: erros });
@@ -109,17 +113,34 @@ router.put('/conta', exigirLogin, async (req, res) => {
     }
     await db.query('UPDATE usuarios SET senha_hash = ? WHERE id = ?', [await bcrypt.hash(novaSenha, 10), id]);
   }
-  await db.query('UPDATE usuarios SET nome = ?, telefone = ? WHERE id = ?', [nome, telefone || null, id]);
+  await db.query('UPDATE usuarios SET nome = ?, telefone = ?, cpf = ? WHERE id = ?', [nome, telefone || null, cpf ? formatarCpf(cpf) : null, id]);
   req.session.usuario.nome = nome;
   req.session.usuario.telefone = telefone || null;
+  req.session.usuario.cpf = cpf ? formatarCpf(cpf) : null;
   res.json({ mensagem: 'Dados atualizados com sucesso!', usuario: req.session.usuario });
+});
+
+// PUT /api/auth/senha -> troca a senha (separada dos dados pessoais)
+router.put('/senha', exigirLogin, async (req, res) => {
+  const senhaAtual = String(req.body.senhaAtual || '');
+  const novaSenha = String(req.body.novaSenha || '');
+  const erros = {};
+  if (!senhaAtual) erros.senhaAtual = 'Informe a senha atual.';
+  if (novaSenha.length < 6) erros.novaSenha = 'A nova senha deve ter pelo menos 6 caracteres.';
+  if (Object.keys(erros).length) return res.status(400).json({ erro: 'Verifique os campos destacados.', campos: erros });
+  const [[u]] = await db.query('SELECT senha_hash FROM usuarios WHERE id = ?', [req.session.usuario.id]);
+  if (!(await bcrypt.compare(senhaAtual, u.senha_hash))) {
+    return res.status(400).json({ erro: 'A senha atual está incorreta.', campos: { senhaAtual: 'Senha atual incorreta.' } });
+  }
+  await db.query('UPDATE usuarios SET senha_hash = ? WHERE id = ?', [await bcrypt.hash(novaSenha, 10), req.session.usuario.id]);
+  res.json({ mensagem: 'Senha alterada com sucesso!' });
 });
 
 // POST /api/auth/recuperar -> gera um link de redefinição válido por 1 hora.
 // Como a loja é fictícia, nenhum e-mail é enviado: o link é devolvido na resposta
 // para simular a mensagem que o cliente receberia.
 // O token aleatório expira em uma hora e é apagado depois de uma redefinição bem-sucedida.
-router.post('/recuperar', async (req, res) => {
+router.post('/recuperar', limiteRecuperacao, async (req, res) => {
   const email = texto(req.body.email, 160).toLowerCase();
   if (!emailValido(email)) return res.status(400).json({ erro: 'Informe um e-mail válido.' });
 
@@ -137,7 +158,7 @@ router.post('/recuperar', async (req, res) => {
 });
 
 // POST /api/auth/redefinir -> troca a senha usando o token recebido
-router.post('/redefinir', async (req, res) => {
+router.post('/redefinir', limiteRecuperacao, async (req, res) => {
   const token = texto(req.body.token, 64);
   const senha = String(req.body.senha || '');
   if (senha.length < 6) return res.status(400).json({ erro: 'A senha deve ter pelo menos 6 caracteres.' });

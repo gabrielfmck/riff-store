@@ -1,0 +1,11 @@
+# Riff Store: loja fictícia de projeto acadêmico.
+# Páginas de conta, compra e administração não devem aparecer em buscadores.
+User-agent: *
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /conta.html
+Disallow: /carrinho.html
+Disallow: /checkout.html
+Disallow: /recuperar-senha.html
+Disallow: /pedido-confirmado.html
+Disallow: /favoritos.html

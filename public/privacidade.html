@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<!-- Política de privacidade da loja (conteúdo estático). -->
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <!-- O viewport faz os tamanhos responsivos acompanharem a largura real do dispositivo. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Política de privacidade | Riff Store</title>
+  <meta name="description" content="Como a Riff Store usa e protege seus dados pessoais.">
+  <link rel="icon" href="img/site/favicon.svg" type="image/svg+xml">
+  <!-- A ordem das folhas preserva o Bootstrap como base e aplica style.css por último. -->
+  <link rel="stylesheet" href="css/fontes.css">
+  <link rel="stylesheet" href="vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-pagina="privacidade">
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+  <!-- app.js monta o cabeçalho comum, seus links e os indicadores de sessão/carrinho. -->
+  <header id="topo"></header>
+
+  <!-- main identifica o conteúdo principal e é o destino do link acessível de pular navegação. -->
+  <main id="conteudo">
+    <section class="rs-pagina-topo" data-bg-foto="posteres-parede-2">
+      <div class="container">
+        <nav aria-label="Trilha de navegação"><ol class="breadcrumb mb-2"><li class="breadcrumb-item"><a href="index.html">Home</a></li><li class="breadcrumb-item active" aria-current="page">Política de privacidade</li></ol></nav>
+        <h1>Política de privacidade</h1>
+      </div>
+    </section>
+    <div class="container py-5">
+      <p class="alert alert-secondary small"><i class="bi bi-mortarboard me-1" aria-hidden="true"></i>A Riff Store é um projeto acadêmico (Programação para Web I – FACOM/UFU). Nenhuma venda, cobrança ou entrega real é feita; as regras abaixo descrevem como a loja funcionaria.</p>
+      <article class="rs-pagina-texto">
+        <h2>Quais dados guardamos</h2>
+        <ul>
+          <li><strong>Conta:</strong> nome, e-mail, telefone e CPF (informado no checkout, para a nota fiscal simulada).</li>
+          <li><strong>Pedidos:</strong> endereço de entrega, itens, valores e forma de pagamento.</li>
+          <li><strong>Cartão:</strong> apenas a bandeira e os 4 últimos dígitos. O número completo e o CVV <strong>não são guardados</strong>.</li>
+          <li><strong>Navegador:</strong> carrinho, favoritos, CEP e produtos vistos ficam no armazenamento local do seu navegador; com login, carrinho e favoritos também ficam na sua conta.</li>
+        </ul>
+        <h2>Para que usamos</h2>
+        <p>Para processar e entregar pedidos, permitir o acompanhamento, enviar avisos que você pediu (como "avise-me quando chegar") e, se você se inscreveu, a newsletter. Não vendemos nem compartilhamos dados com terceiros para publicidade.</p>
+        <h2>Segurança</h2>
+        <p>Senhas são guardadas apenas como resumo criptográfico (bcrypt). A sessão usa um cookie protegido (HttpOnly e SameSite), e as tentativas de login e recuperação de senha têm limite.</p>
+        <h2>Seus direitos (LGPD)</h2>
+        <p>Você pode consultar e corrigir seus dados em <a href="conta.html#dados">Meus dados</a> e pedir a exclusão da conta pelo <a href="contato.html">Fale conosco</a>.</p>
+      </article>
+    </div>
+  </main>
+
+  <!-- O rodapé é compartilhado e recebe os contatos e redes sociais das configurações. -->
+  <footer id="rodape"></footer>
+
+  <!-- Bibliotecas primeiro e app.js antes do controlador específico da página. -->
+  <script src="vendor/jquery/jquery.min.js"></script>
+  <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="js/compartilhado/app.js"></script>
+</body>
+</html>

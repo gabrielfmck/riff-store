@@ -109,7 +109,7 @@ $(function () {
     // Cada busca recebe um número: uma resposta atrasada não pode substituir o resultado mais recente.
     const id = ++requisicaoAtual;
     const $grade = $('#grade-produtos').attr('aria-busy', 'true');
-    $grade.html(Array.from({ length: 6 }, () => '<div class="col"><div class="rs-esqueleto" style="aspect-ratio:3/4.6"></div></div>').join(''));
+    $grade.html(RS.esqueletosCards(6));
     sincronizarControles();
     chipsFiltros();
 

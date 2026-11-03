@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<!-- Favoritos: produtos marcados com o coração. Visitantes guardam a lista no navegador; com login, ela fica na conta. -->
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <!-- O viewport faz os tamanhos responsivos acompanharem a largura real do dispositivo. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meus favoritos | Riff Store</title>
+  <meta name="description" content="Produtos que você marcou como favoritos na Riff Store.">
+  <link rel="icon" href="img/site/favicon.svg" type="image/svg+xml">
+  <!-- A ordem das folhas preserva o Bootstrap como base e aplica style.css por último. -->
+  <link rel="stylesheet" href="css/fontes.css">
+  <link rel="stylesheet" href="vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-pagina="favoritos">
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+  <!-- app.js monta o cabeçalho comum, seus links e os indicadores de sessão/carrinho. -->
+  <header id="topo"></header>
+
+  <!-- main identifica o conteúdo principal e é o destino do link acessível de pular navegação. -->
+  <main id="conteudo" class="container py-4 py-lg-5">
+    <nav aria-label="Trilha de navegação">
+      <ol class="breadcrumb mb-3">
+        <li class="breadcrumb-item"><a href="index.html">Home</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Favoritos</li>
+      </ol>
+    </nav>
+    <h1 class="mb-1">Meus favoritos <span class="text-secondary fs-4" id="qtd-favoritos"></span></h1>
+    <p class="text-secondary mb-4" id="aviso-conta"></p>
+
+    <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3 g-lg-4" id="lista-favoritos" aria-live="polite"></div>
+
+    <div id="favoritos-vazio" class="rs-vazio rs-painel" hidden>
+      <i class="bi bi-heart" aria-hidden="true"></i>
+      <h2 class="h3 mt-3">Nenhum favorito ainda</h2>
+      <p class="text-secondary">Toque no coração dos produtos para guardá-los aqui e comprar depois.</p>
+      <a href="produtos.html" class="btn btn-rs btn-lg">Ver produtos</a>
+    </div>
+  </main>
+
+  <!-- O rodapé é compartilhado e recebe os contatos e redes sociais das configurações. -->
+  <footer id="rodape"></footer>
+
+  <!-- Bibliotecas primeiro e app.js antes do controlador específico da página. -->
+  <script src="vendor/jquery/jquery.min.js"></script>
+  <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="js/compartilhado/app.js"></script>
+  <script src="js/paginas/favoritos.js"></script>
+</body>
+</html>

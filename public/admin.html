@@ -24,7 +24,13 @@
       <p class="titulo">Gestão da loja</p>
       <nav class="nav flex-column gap-1">
         <a class="nav-link" href="#dashboard" data-secao="dashboard"><i class="bi bi-speedometer2"></i> Dashboard</a>
-        <a class="nav-link" href="#produtos" data-secao="produtos"><i class="bi bi-box-seam"></i> Produtos</a>
+        <a class="nav-link" href="#relatorios" data-secao="relatorios"><i class="bi bi-graph-up"></i> Relatórios</a>
+        <a class="nav-link" href="#produtos" data-secao="produtos"><i class="bi bi-box-seam"></i> Produtos <span class="badge rounded-pill rs-badge-alerta" id="badge-estoque" hidden></span></a>
+        <a class="nav-link" href="#cupons" data-secao="cupons"><i class="bi bi-ticket-perforated"></i> Cupons</a>
+        <a class="nav-link" href="#promocoes" data-secao="promocoes"><i class="bi bi-percent"></i> Promoções</a>
+        <a class="nav-link" href="#banners" data-secao="banners"><i class="bi bi-images"></i> Banners</a>
+        <a class="nav-link" href="#anuncios" data-secao="anuncios"><i class="bi bi-megaphone"></i> Anúncios</a>
+        <a class="nav-link" href="#avise-me" data-secao="avise-me"><i class="bi bi-bell"></i> Avise-me <span class="badge rounded-pill" id="badge-avise" hidden></span></a>
         <a class="nav-link" href="#pedidos" data-secao="pedidos"><i class="bi bi-receipt"></i> Pedidos <span class="badge rounded-pill" id="badge-pedidos" hidden></span></a>
         <a class="nav-link" href="#usuarios" data-secao="usuarios"><i class="bi bi-people"></i> Usuários</a>
         <a class="nav-link" href="#avaliacoes" data-secao="avaliacoes"><i class="bi bi-star"></i> Avaliações</a>
@@ -63,6 +69,105 @@
               <div class="rs-grafico" id="grafico-vendas" role="img" aria-label="Gráfico de barras com o total vendido por dia"></div>
             </div>
           </div>
+          <div class="col-12">
+            <div class="rs-cartao">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h2 class="mb-0">Estoque baixo <span class="rs-titulo-detalhe" id="total-estoque-baixo"></span></h2>
+                <a href="#produtos" class="small" id="ver-estoque-baixo">Ajustar estoque</a>
+              </div>
+              <p class="small text-secondary">Produtos ativos com 5 unidades ou menos. No vestuário, cada tamanho é avaliado separadamente.</p>
+              <ul class="rs-alertas-estoque" id="lista-estoque-baixo"></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Relatórios: pedidos cancelados ficam fora das somas -->
+      <section data-painel="relatorios" hidden>
+        <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-4">
+          <div><span class="rs-kicker">Vendas</span><h1>Relatórios</h1></div>
+          <a class="btn btn-outline-dark" id="csv-pedidos" href="#" download><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i> Pedidos do período (CSV)</a>
+        </div>
+        <form class="rs-cartao rs-filtro-periodo mb-4" id="form-periodo" novalidate>
+          <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-3"><label class="form-label" for="rel-de">De</label><input class="form-control" type="date" id="rel-de" name="de" required></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="rel-ate">Até</label><input class="form-control" type="date" id="rel-ate" name="ate" required></div>
+            <div class="col-md-6">
+              <div class="d-flex flex-wrap gap-2" role="group" aria-label="Períodos prontos">
+                <button class="btn btn-light btn-sm" type="button" data-periodo="7">7 dias</button>
+                <button class="btn btn-light btn-sm" type="button" data-periodo="30">30 dias</button>
+                <button class="btn btn-light btn-sm" type="button" data-periodo="90">90 dias</button>
+                <button class="btn btn-light btn-sm" type="button" data-periodo="ano">Este ano</button>
+                <button class="btn btn-rs btn-sm ms-auto" type="submit">Aplicar</button>
+              </div>
+            </div>
+          </div>
+          <p class="small text-secondary mb-0 mt-2" id="rel-legenda" aria-live="polite"></p>
+        </form>
+        <div class="row g-3 mb-4" id="rel-indicadores"></div>
+        <div class="row g-3">
+          <div class="col-12">
+            <div class="rs-cartao">
+              <div class="rs-cartao-topo">
+                <h2 class="mb-0" id="titulo-rel-vendas">Vendas por dia</h2>
+                <a class="small" href="#" data-csv="vendas" download><i class="bi bi-download me-1" aria-hidden="true"></i>CSV</a>
+              </div>
+              <div class="rs-colunas" id="rel-vendas" role="img" aria-labelledby="titulo-rel-vendas"></div>
+              <details class="rs-tabela-grafico"><summary>Ver como tabela</summary><div class="table-responsive"><table class="table rs-tabela table-sm"><thead><tr><th scope="col" id="rel-vendas-col">Data</th><th scope="col" class="text-end">Pedidos</th><th scope="col" class="text-end">Total</th></tr></thead><tbody id="rel-vendas-tabela"></tbody></table></div></details>
+            </div>
+          </div>
+          <div class="col-xl-6">
+            <div class="rs-cartao h-100">
+              <div class="rs-cartao-topo">
+                <h2 class="mb-0" id="titulo-rel-categorias">Vendas por categoria</h2>
+                <a class="small" href="#" data-csv="categorias" download><i class="bi bi-download me-1" aria-hidden="true"></i>CSV</a>
+              </div>
+              <p class="small text-secondary">Receita dos itens, antes de cupons e descontos do pedido.</p>
+              <div class="rs-barras" id="rel-categorias"></div>
+              <details class="rs-tabela-grafico"><summary>Ver como tabela</summary><div class="table-responsive"><table class="table rs-tabela table-sm"><thead><tr><th scope="col">Categoria</th><th scope="col" class="text-end">Unidades</th><th scope="col" class="text-end">Receita</th></tr></thead><tbody id="rel-categorias-tabela"></tbody></table></div></details>
+            </div>
+          </div>
+          <div class="col-xl-6">
+            <div class="rs-cartao h-100">
+              <div class="rs-cartao-topo">
+                <h2 class="mb-0" id="titulo-rel-pagamentos">Formas de pagamento</h2>
+                <a class="small" href="#" data-csv="pagamentos" download><i class="bi bi-download me-1" aria-hidden="true"></i>CSV</a>
+              </div>
+              <p class="small text-secondary">Total dos pedidos pagos com cada forma.</p>
+              <div class="rs-barras" id="rel-pagamentos"></div>
+              <details class="rs-tabela-grafico"><summary>Ver como tabela</summary><div class="table-responsive"><table class="table rs-tabela table-sm"><thead><tr><th scope="col">Forma</th><th scope="col" class="text-end">Pedidos</th><th scope="col" class="text-end">Total</th><th scope="col" class="text-end">Parte</th></tr></thead><tbody id="rel-pagamentos-tabela"></tbody></table></div></details>
+            </div>
+          </div>
+          <div class="col-xl-7">
+            <div class="rs-cartao h-100">
+              <div class="rs-cartao-topo">
+                <h2 class="mb-0">Mais vendidos</h2>
+                <a class="small" href="#" data-csv="produtos" download><i class="bi bi-download me-1" aria-hidden="true"></i>CSV</a>
+              </div>
+              <div class="table-responsive">
+                <table class="table rs-tabela align-middle">
+                  <caption class="visually-hidden">Os 10 produtos com mais unidades vendidas no período</caption>
+                  <thead><tr><th scope="col">#</th><th scope="col">Produto</th><th scope="col" class="text-end">Unidades</th><th scope="col" class="text-end">Receita</th></tr></thead>
+                  <tbody id="rel-produtos"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="col-xl-5">
+            <div class="rs-cartao h-100">
+              <div class="rs-cartao-topo">
+                <h2 class="mb-0">Uso de cupons</h2>
+                <a class="small" href="#" data-csv="cupons" download><i class="bi bi-download me-1" aria-hidden="true"></i>CSV</a>
+              </div>
+              <div class="table-responsive">
+                <table class="table rs-tabela align-middle">
+                  <caption class="visually-hidden">Cupons usados no período, com o desconto concedido e as vendas</caption>
+                  <thead><tr><th scope="col">Cupom</th><th scope="col" class="text-end">Usos</th><th scope="col" class="text-end">Desconto</th><th scope="col" class="text-end">Vendas</th></tr></thead>
+                  <tbody id="rel-cupons"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -93,13 +198,125 @@
         <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-4">
           <div><span class="rs-kicker">Vendas</span><h1>Pedidos</h1></div>
           <div><label for="filtro-status" class="visually-hidden">Filtrar por status</label>
-            <select class="form-select" id="filtro-status"><option value="">Todos os status</option><option value="recebido">Recebido</option><option value="em_separacao">Em separação</option><option value="enviado">Enviado</option><option value="entregue">Entregue</option></select></div>
+            <select class="form-select" id="filtro-status"><option value="">Todos os status</option><option value="recebido">Recebido</option><option value="em_separacao">Em separação</option><option value="enviado">Enviado</option><option value="entregue">Entregue</option><option value="cancelado">Cancelado</option></select></div>
         </div>
         <div class="rs-cartao">
           <div class="table-responsive">
             <table class="table rs-tabela align-middle">
               <thead><tr><th scope="col">#</th><th scope="col">Cliente</th><th scope="col">Data</th><th scope="col">Itens</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
               <tbody id="tabela-pedidos"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Cupons -->
+      <section data-painel="cupons" hidden>
+        <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-4">
+          <div><span class="rs-kicker">Promoções</span><h1>Cupons</h1></div>
+          <button class="btn btn-rs" type="button" id="novo-cupom"><i class="bi bi-plus-lg me-1"></i> Novo cupom</button>
+        </div>
+        <div class="rs-cartao">
+          <div class="table-responsive">
+            <table class="table rs-tabela align-middle">
+              <caption class="visually-hidden">Cupons cadastrados com regras, validade e quantidade de usos</caption>
+              <thead><tr><th scope="col">Código</th><th scope="col">Desconto</th><th scope="col">Regras</th><th scope="col">Validade</th><th scope="col">Usos</th><th scope="col">Ativo</th><th scope="col" class="text-end">Ações</th></tr></thead>
+              <tbody id="tabela-cupons"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Promoções: campanhas, desconto progressivo e kits (calculados pelo motor de preços) -->
+      <section data-painel="promocoes" hidden>
+        <div class="mb-4"><span class="rs-kicker">Vendas</span><h1>Promoções</h1></div>
+        <div class="rs-cartao mb-4">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <h2 class="h4 mb-0">Campanhas</h2>
+            <button class="btn btn-rs btn-sm" type="button" id="nova-campanha"><i class="bi bi-plus-lg me-1"></i> Novo</button>
+          </div>
+          <p class="small text-secondary">Aplicam um percentual a toda a loja, a uma categoria ou a uma banda entre o início e o fim. A página da campanha fica em <code>campanha.html?slug=…</code> (fase 9).</p>
+          <div class="table-responsive">
+            <table class="table rs-tabela align-middle">
+              <thead><tr><th scope="col">Campanha</th><th scope="col">Vale para</th><th scope="col">Desconto</th><th scope="col">Período</th><th scope="col">Situação</th><th scope="col">Ativa</th><th scope="col" class="text-end">Ações</th></tr></thead>
+              <tbody id="tabela-campanhas"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="rs-cartao mb-4">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <h2 class="h4 mb-0">Desconto progressivo</h2>
+            <button class="btn btn-rs btn-sm" type="button" id="nova-regra"><i class="bi bi-plus-lg me-1"></i> Novo</button>
+          </div>
+          <p class="small text-secondary">Para cada categoria vale a maior faixa alcançada. Unidades usadas em kits não contam.</p>
+          <div class="table-responsive">
+            <table class="table rs-tabela align-middle">
+              <thead><tr><th scope="col">Regra</th><th scope="col">Categoria</th><th scope="col">A partir de</th><th scope="col">Desconto</th><th scope="col">Ativa</th><th scope="col" class="text-end">Ações</th></tr></thead>
+              <tbody id="tabela-regras"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="rs-cartao mb-4">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <h2 class="h4 mb-0">Kits</h2>
+            <button class="btn btn-rs btn-sm" type="button" id="novo-kit"><i class="bi bi-plus-lg me-1"></i> Novo</button>
+          </div>
+          <p class="small text-secondary">O conjunto completo no carrinho sai pelo preço do kit. Se uma promoção deixar os itens mais baratos, o kit não é aplicado.</p>
+          <div class="table-responsive">
+            <table class="table rs-tabela align-middle">
+              <thead><tr><th scope="col">Kit</th><th scope="col">Produtos</th><th scope="col">Preço do kit</th><th scope="col">Ativo</th><th scope="col" class="text-end">Ações</th></tr></thead>
+              <tbody id="tabela-kits"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Banners do carrossel da página inicial -->
+      <section data-painel="banners" hidden>
+        <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-4">
+          <div><span class="rs-kicker">Página inicial</span><h1>Banners</h1></div>
+          <button class="btn btn-rs" type="button" id="novo-banner"><i class="bi bi-plus-lg me-1"></i> Novo banner</button>
+        </div>
+        <p class="small text-secondary">Os banners no ar aparecem no carrossel da página inicial, na ordem indicada. Banner ligado a uma campanha só aparece enquanto ela estiver valendo. No título, use <code>**texto**</code> para destaque e <code>{maior_desconto}</code> para o maior desconto real das ofertas.</p>
+        <div class="rs-cartao">
+          <div class="table-responsive">
+            <table class="table rs-tabela align-middle">
+              <caption class="visually-hidden">Banners do carrossel</caption>
+              <thead><tr><th scope="col">Ordem</th><th scope="col">Banner</th><th scope="col">Decoração</th><th scope="col">Período</th><th scope="col">Situação</th><th scope="col">Ativo</th><th scope="col" class="text-end">Ações</th></tr></thead>
+              <tbody id="tabela-banners"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Anúncios da barra do topo -->
+      <section data-painel="anuncios" hidden>
+        <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-4">
+          <div><span class="rs-kicker">Loja</span><h1>Barra de anúncios</h1></div>
+          <button class="btn btn-rs" type="button" id="novo-anuncio"><i class="bi bi-plus-lg me-1"></i> Novo anúncio</button>
+        </div>
+        <p class="small text-secondary">Os anúncios ativos se alternam no topo de todas as páginas, na ordem indicada. Use <code>**texto**</code> para negrito.</p>
+        <div class="rs-cartao">
+          <div class="table-responsive">
+            <table class="table rs-tabela align-middle">
+              <caption class="visually-hidden">Anúncios da barra do topo</caption>
+              <thead><tr><th scope="col">Ordem</th><th scope="col">Prévia</th><th scope="col">Link</th><th scope="col">Período</th><th scope="col">Ativo</th><th scope="col" class="text-end">Ações</th></tr></thead>
+              <tbody id="tabela-anuncios"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pedidos de "avise-me quando chegar" -->
+      <section data-painel="avise-me" hidden>
+        <div class="mb-4"><span class="rs-kicker">Clientes</span><h1>Avise-me quando chegar</h1></div>
+        <p class="small text-secondary">Clientes que pediram aviso de produtos ou tamanhos esgotados. Quando o estoque voltar, a linha aparece como "Pode avisar". O envio do e-mail é simulado: marque como avisado depois de contatar o cliente.</p>
+        <div class="rs-cartao">
+          <div class="table-responsive">
+            <table class="table rs-tabela align-middle">
+              <caption class="visually-hidden">Pedidos de aviso de produtos esgotados</caption>
+              <thead><tr><th scope="col">Produto</th><th scope="col">Tamanho</th><th scope="col">E-mail</th><th scope="col">Pedido em</th><th scope="col">Situação</th><th scope="col" class="text-end">Ações</th></tr></thead>
+              <tbody id="tabela-avise"></tbody>
             </table>
           </div>
         </div>
@@ -154,13 +371,19 @@
             <div class="col-md-4"><label class="form-label" for="cfg-facebook"><i class="bi bi-facebook"></i> Facebook</label><input class="form-control" type="url" id="cfg-facebook" name="facebook"></div>
             <div class="col-md-4"><label class="form-label" for="cfg-youtube"><i class="bi bi-youtube"></i> YouTube</label><input class="form-control" type="url" id="cfg-youtube" name="youtube"></div>
           </div>
-          <button type="submit" class="btn btn-rs mt-4">Salvar configurações</button>
+          <h2 class="mt-4">Regras de preço</h2>
+          <p class="small text-secondary">Valem para o carrinho, o checkout e os preços exibidos na loja. O servidor confere os valores antes de salvar.</p>
+          <div class="row g-3">
+            <div class="col-md-4"><label class="form-label" for="cfg-frete-gratis">Frete grátis a partir de (R$)</label><input class="form-control" type="number" min="0" step="0.01" id="cfg-frete-gratis" name="frete_gratis_minimo"><div class="invalid-feedback"></div></div>
+            <div class="col-md-4"><label class="form-label" for="cfg-pix">Desconto no Pix (%)</label><input class="form-control" type="number" min="0" max="50" step="0.5" id="cfg-pix" name="desconto_pix"><div class="invalid-feedback"></div></div>
+            <div class="col-md-4"><label class="form-label" for="cfg-parcela-minima">Parcela mínima (R$)</label><input class="form-control" type="number" min="0" step="0.01" id="cfg-parcela-minima" name="parcela_minima"><div class="invalid-feedback"></div></div>
+            <div class="col-md-4"><label class="form-label" for="cfg-parcelas-sem-juros">Parcelas sem juros</label><input class="form-control" type="number" min="1" max="24" step="1" id="cfg-parcelas-sem-juros" name="parcelas_sem_juros"><div class="invalid-feedback"></div></div>
+            <div class="col-md-4"><label class="form-label" for="cfg-parcelas-max">Máximo de parcelas</label><input class="form-control" type="number" min="1" max="24" step="1" id="cfg-parcelas-max" name="parcelas_max"><div class="invalid-feedback"></div></div>
+            <div class="col-md-4"><label class="form-label" for="cfg-juros">Juros ao mês acima disso (%)</label><input class="form-control" type="number" min="0" max="20" step="0.01" id="cfg-juros" name="juros_mensal"><div class="invalid-feedback"></div></div>
+          </div>
+          <p class="form-text">O frete por região (valor e prazo) fica em <code>src/utils/precos.js</code>.</p>
+          <button type="submit" class="btn btn-rs mt-3">Salvar configurações</button>
         </form>
-        <div class="rs-cartao mt-4" id="cartao-restaurar" style="max-width:820px">
-          <h2>Dados de demonstração</h2>
-          <p class="small text-secondary">Volta produtos, pedidos, clientes, avaliações e mensagens ao estado inicial. Útil antes de uma apresentação.</p>
-          <button type="button" class="btn btn-outline-danger" id="restaurar-dados"><i class="bi bi-arrow-counterclockwise me-1"></i> Restaurar dados de demonstração</button>
-        </div>
       </section>
     </main>
   </div>
@@ -181,7 +404,17 @@
                 <div class="col-md-4"><label class="form-label" for="p-banda">Banda *</label><input class="form-control" id="p-banda" name="banda" required maxlength="80" list="lista-bandas-admin"><datalist id="lista-bandas-admin"></datalist><div class="invalid-feedback"></div></div>
                 <div class="col-md-4"><label class="form-label" for="p-categoria">Categoria *</label><select class="form-select" id="p-categoria" name="categoriaId" required></select><div class="invalid-feedback"></div></div>
                 <div class="col-6 col-md-4"><label class="form-label" for="p-preco">Preço (R$) *</label><input class="form-control" id="p-preco" name="preco" type="number" min="0.01" step="0.01" required><div class="invalid-feedback"></div></div>
-                <div class="col-6 col-md-4"><label class="form-label" for="p-estoque">Estoque *</label><input class="form-control" id="p-estoque" name="estoque" type="number" min="0" step="1" required><div class="invalid-feedback"></div></div>
+                <div class="col-6 col-md-4" id="campo-estoque-total"><label class="form-label" for="p-estoque">Estoque *</label><input class="form-control" id="p-estoque" name="estoque" type="number" min="0" step="1" required><div class="invalid-feedback"></div></div>
+                <!-- Vestuário: estoque por tamanho; o total do produto é a soma -->
+                <fieldset class="col-12" id="campo-estoque-tamanhos" hidden>
+                  <legend class="form-label fs-6 mb-2">Estoque por tamanho * <span class="fw-normal text-secondary">(total: <strong id="p-estoque-soma">0</strong>)</span></legend>
+                  <div class="row g-2">
+                    <div class="col-3"><label class="form-label small" for="p-estoque-P">P</label><input class="form-control" id="p-estoque-P" name="estoque_P" type="number" min="0" step="1" data-tamanho="P"><div class="invalid-feedback"></div></div>
+                    <div class="col-3"><label class="form-label small" for="p-estoque-M">M</label><input class="form-control" id="p-estoque-M" name="estoque_M" type="number" min="0" step="1" data-tamanho="M"><div class="invalid-feedback"></div></div>
+                    <div class="col-3"><label class="form-label small" for="p-estoque-G">G</label><input class="form-control" id="p-estoque-G" name="estoque_G" type="number" min="0" step="1" data-tamanho="G"><div class="invalid-feedback"></div></div>
+                    <div class="col-3"><label class="form-label small" for="p-estoque-GG">GG</label><input class="form-control" id="p-estoque-GG" name="estoque_GG" type="number" min="0" step="1" data-tamanho="GG"><div class="invalid-feedback"></div></div>
+                  </div>
+                </fieldset>
                 <div class="col-12"><label class="form-label" for="p-descricao">Descrição *</label><textarea class="form-control" id="p-descricao" name="descricao" rows="3" required></textarea><div class="invalid-feedback"></div></div>
                 <div class="col-md-6"><label class="form-label" for="p-detalhes">Detalhes <span class="fw-normal text-secondary">(um por linha)</span></label><textarea class="form-control" id="p-detalhes" name="detalhes" rows="4"></textarea></div>
                 <div class="col-md-6"><label class="form-label" for="p-faixas">Faixas <span class="fw-normal text-secondary">(discos, uma por linha)</span></label><textarea class="form-control" id="p-faixas" name="faixas" rows="4"></textarea></div>
@@ -198,14 +431,21 @@
             </div>
             <div class="col-lg-4">
               <label class="form-label" for="p-imagem">Imagem principal *</label>
-              <input class="form-control" id="p-imagem" name="imagem" required placeholder="img/fotos/produtos/arquivo.jpg" list="lista-imagens"><datalist id="lista-imagens"></datalist>
+              <div class="input-group">
+                <input class="form-control" id="p-imagem" name="imagem" required placeholder="img/fotos/produtos/arquivo.jpg" list="lista-imagens">
+                <button class="btn btn-outline-secondary" type="button" data-escolher-imagem="p-imagem" aria-expanded="false" aria-controls="seletor-imagens"><i class="bi bi-images" aria-hidden="true"></i><span class="visually-hidden">Escolher imagem principal</span></button>
+              </div><datalist id="lista-imagens"></datalist>
               <div class="invalid-feedback"></div>
               <div class="ratio ratio-1x1 rounded-4 overflow-hidden bg-rs-cinza mt-2"><img id="p-previa" src="img/site/sem-imagem.svg" alt="Prévia da imagem" style="object-fit:cover"></div>
               <label class="form-label mt-3" for="p-galeria">Imagens extras <span class="fw-normal text-secondary">(separadas por vírgula)</span></label>
-              <input class="form-control" id="p-galeria" name="galeria">
+              <div class="input-group">
+                <input class="form-control" id="p-galeria" name="galeria">
+                <button class="btn btn-outline-secondary" type="button" data-escolher-imagem="p-galeria" data-varias aria-expanded="false" aria-controls="seletor-imagens"><i class="bi bi-plus-square" aria-hidden="true"></i><span class="visually-hidden">Adicionar imagem extra</span></button>
+              </div>
               <div class="d-grid gap-2 mt-3">
                 <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="p-tamanhos" name="temTamanhos"><label class="form-check-label" for="p-tamanhos">Vestuário (P, M, G, GG)</label></div>
                 <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="p-destaque" name="destaque"><label class="form-check-label" for="p-destaque">Mostrar nos destaques</label></div>
+                <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="p-edicao-limitada" name="edicaoLimitada"><label class="form-check-label" for="p-edicao-limitada">Edição limitada (mostra o selo)</label></div>
                 <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="p-ativo" name="ativo" checked><label class="form-check-label" for="p-ativo">Ativo (visível na loja)</label></div>
               </div>
             </div>
@@ -220,6 +460,155 @@
   </div>
 
   <!-- Modal de detalhes do pedido -->
+
+  <div class="modal fade" id="modal-campanha" tabindex="-1" aria-labelledby="titulo-modal-campanha" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <form class="modal-content" id="form-modal-campanha" novalidate>
+        <div class="modal-header">
+          <h2 class="modal-title h3" id="titulo-modal-campanha">Campanha</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body"><div class="row g-3"><div class="col-md-8"><label class="form-label" for="ca-nome">Nome *</label><input class="form-control" id="ca-nome" name="nome" maxlength="80" required><div class="invalid-feedback"></div></div><div class="col-md-4"><label class="form-label" for="ca-slug">Endereço (slug)</label><input class="form-control" id="ca-slug" name="slug" maxlength="80" placeholder="gerado pelo nome"><div class="invalid-feedback"></div></div><div class="col-12"><label class="form-label" for="ca-descricao">Descrição</label><input class="form-control" id="ca-descricao" name="descricao" maxlength="255"><div class="invalid-feedback"></div></div><div class="col-md-4"><label class="form-label" for="ca-alvo">Vale para *</label><select class="form-select" id="ca-alvo" name="alvo"><option value="todos">Toda a loja</option><option value="categoria">Uma categoria</option><option value="banda">Uma banda</option></select><div class="invalid-feedback"></div></div><div class="col-md-4"><label class="form-label" for="ca-categoria">Categoria</label><select class="form-select" id="ca-categoria" name="categoriaId"></select><div class="invalid-feedback"></div></div><div class="col-md-4"><label class="form-label" for="ca-banda">Banda</label><input class="form-control" id="ca-banda" name="banda" maxlength="80" list="lista-bandas-admin"><div class="invalid-feedback"></div></div><div class="col-md-4"><label class="form-label" for="ca-percentual">Desconto (%) *</label><input class="form-control" id="ca-percentual" name="percentual" type="number" min="1" max="99" step="0.5" required><div class="invalid-feedback"></div></div><div class="col-md-4"><label class="form-label" for="ca-inicio">Início *</label><input class="form-control" id="ca-inicio" name="inicio" type="datetime-local" required><div class="invalid-feedback"></div></div><div class="col-md-4"><label class="form-label" for="ca-fim">Fim *</label><input class="form-control" id="ca-fim" name="fim" type="datetime-local" required><div class="invalid-feedback"></div></div><div class="col-md-4"><label class="form-label" for="ca-selo">Selo nos produtos</label><input class="form-control" id="ca-selo" name="selo" maxlength="30" placeholder="Ex.: Black Friday"><div class="invalid-feedback"></div></div><div class="col-md-8"><label class="form-label" for="ca-banner">Imagem do banner</label><div class="input-group"><input class="form-control" id="ca-banner" name="banner" maxlength="255" placeholder="img/fotos/show-luzes-vermelhas.jpg" list="lista-imagens"><button class="btn btn-outline-secondary" type="button" data-escolher-imagem="ca-banner" aria-expanded="false" aria-controls="seletor-imagens"><i class="bi bi-images" aria-hidden="true"></i><span class="visually-hidden">Escolher imagem do banner</span></button></div><div class="invalid-feedback"></div></div><div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="ca-ativo" name="ativo" checked><label class="form-check-label" for="ca-ativo">Ativa</label></div></div><div class="col-12"><p class="form-text mb-0">Vale o menor preço entre a campanha e a promoção do próprio produto; as duas não se somam.</p></div></div></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-rs-sec" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-rs">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modal-regra" tabindex="-1" aria-labelledby="titulo-modal-regra" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <form class="modal-content" id="form-modal-regra" novalidate>
+        <div class="modal-header">
+          <h2 class="modal-title h3" id="titulo-modal-regra">Desconto progressivo</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body"><div class="row g-3"><div class="col-md-6"><label class="form-label" for="rp-nome">Nome *</label><input class="form-control" id="rp-nome" name="nome" maxlength="80" required placeholder="Ex.: Leve 3 camisetas"><div class="invalid-feedback"></div></div><div class="col-md-6"><label class="form-label" for="rp-categoria">Categoria</label><select class="form-select" id="rp-categoria" name="categoriaId"><option value="">Todos os produtos</option></select><div class="invalid-feedback"></div></div><div class="col-md-6"><label class="form-label" for="rp-quantidade">A partir de (unidades) *</label><input class="form-control" id="rp-quantidade" name="quantidadeMinima" type="number" min="2" max="50" required><div class="invalid-feedback"></div></div><div class="col-md-6"><label class="form-label" for="rp-percentual">Desconto (%) *</label><input class="form-control" id="rp-percentual" name="percentual" type="number" min="1" max="99" step="0.5" required><div class="invalid-feedback"></div></div><div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="rp-ativo" name="ativo" checked><label class="form-check-label" for="rp-ativo">Ativa</label></div></div></div></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-rs-sec" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-rs">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modal-kit" tabindex="-1" aria-labelledby="titulo-modal-kit" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <form class="modal-content" id="form-modal-kit" novalidate>
+        <div class="modal-header">
+          <h2 class="modal-title h3" id="titulo-modal-kit">Kit</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body"><div class="row g-3"><div class="col-md-8"><label class="form-label" for="kt-nome">Nome *</label><input class="form-control" id="kt-nome" name="nome" maxlength="80" required><div class="invalid-feedback"></div></div><div class="col-md-4"><label class="form-label" for="kt-preco">Preço do kit (R$) *</label><input class="form-control" id="kt-preco" name="preco" type="number" min="0.01" step="0.01" required><div class="invalid-feedback"></div></div><div class="col-12"><label class="form-label" for="kt-descricao">Descrição</label><input class="form-control" id="kt-descricao" name="descricao" maxlength="255"><div class="invalid-feedback"></div></div><div class="col-md-4"><label class="form-label" for="kt-tipo">Tipo</label><select class="form-select" id="kt-tipo" name="tipo"><option value="kit">Kit / combo</option><option value="visual">Compre o visual</option></select><div class="invalid-feedback"></div></div><div class="col-md-8"><label class="form-label" for="kt-imagem">Foto (obrigatória no visual)</label><div class="input-group"><input class="form-control" id="kt-imagem" name="imagem" maxlength="255" placeholder="img/fotos/fa-metallica-show.jpg" list="lista-imagens"><button class="btn btn-outline-secondary" type="button" data-escolher-imagem="kt-imagem" aria-expanded="false" aria-controls="seletor-imagens"><i class="bi bi-images" aria-hidden="true"></i><span class="visually-hidden">Escolher foto do kit</span></button></div><div class="invalid-feedback"></div></div><fieldset class="col-12"><legend class="form-label fs-6">Produtos do kit *</legend><div id="kt-itens" class="d-grid gap-2"></div><input type="hidden" name="itens"><div class="invalid-feedback"></div><button type="button" class="btn btn-link btn-sm px-0 mt-1" id="kt-mais"><i class="bi bi-plus-circle me-1"></i>Adicionar produto</button><p class="form-text mb-0" id="kt-soma"></p></fieldset><div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="kt-ativo" name="ativo" checked><label class="form-check-label" for="kt-ativo">Ativo</label></div></div></div></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-rs-sec" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-rs">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+  <div class="modal fade" id="modal-banner" tabindex="-1" aria-labelledby="titulo-modal-banner" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <form class="modal-content" id="form-modal-banner" novalidate>
+        <div class="modal-header">
+          <h2 class="modal-title h3" id="titulo-modal-banner">Banner</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body"><div class="row g-3">
+          <div class="col-md-4"><label class="form-label" for="bn-kicker">Texto acima do título</label><input class="form-control" id="bn-kicker" name="kicker" maxlength="60"><div class="invalid-feedback"></div></div>
+          <div class="col-md-8"><label class="form-label" for="bn-titulo">Título *</label><input class="form-control" id="bn-titulo" name="titulo" maxlength="120" required placeholder="Ex.: O som que **gira** de verdade."><div class="invalid-feedback"></div></div>
+          <div class="col-12"><label class="form-label" for="bn-subtitulo">Subtítulo</label><input class="form-control" id="bn-subtitulo" name="subtitulo" maxlength="255"><div class="invalid-feedback"></div></div>
+          <div class="col-md-6"><label class="form-label" for="bn-imagem">Imagem de fundo *</label><div class="input-group"><input class="form-control" id="bn-imagem" name="imagem" maxlength="255" required placeholder="img/fotos/show-holofote.jpg" list="lista-imagens"><button class="btn btn-outline-secondary" type="button" data-escolher-imagem="bn-imagem" aria-expanded="false" aria-controls="seletor-imagens"><i class="bi bi-images" aria-hidden="true"></i><span class="visually-hidden">Escolher imagem de fundo</span></button></div><div class="invalid-feedback"></div></div>
+          <div class="col-md-6"><label class="form-label" for="bn-imagem-alt">Descrição da imagem</label><input class="form-control" id="bn-imagem-alt" name="imagemAlt" maxlength="160"><div class="invalid-feedback"></div></div>
+          <div class="col-md-6"><label class="form-label" for="bn-cta-texto">Botão principal: texto</label><input class="form-control" id="bn-cta-texto" name="ctaTexto" maxlength="40"><div class="invalid-feedback"></div></div>
+          <div class="col-md-6"><label class="form-label" for="bn-cta-link">Botão principal: link</label><input class="form-control" id="bn-cta-link" name="ctaLink" maxlength="255" placeholder="produtos.html"><div class="invalid-feedback"></div></div>
+          <div class="col-md-6"><label class="form-label" for="bn-cta2-texto">Segundo botão: texto</label><input class="form-control" id="bn-cta2-texto" name="cta2Texto" maxlength="40"><div class="invalid-feedback"></div></div>
+          <div class="col-md-6"><label class="form-label" for="bn-cta2-link">Segundo botão: link</label><input class="form-control" id="bn-cta2-link" name="cta2Link" maxlength="255"><div class="invalid-feedback"></div></div>
+          <div class="col-md-6"><label class="form-label" for="bn-decoracao">Decoração</label><select class="form-select" id="bn-decoracao" name="decoracao"><option value="nenhuma">Nenhuma</option><option value="disco">Disco de vinil girando</option><option value="oferta">Oferta: maior desconto e contagem</option><option value="campanha">Contagem da campanha</option></select><div class="invalid-feedback"></div></div>
+          <div class="col-md-6"><label class="form-label" for="bn-campanha">Campanha ligada</label><select class="form-select" id="bn-campanha" name="campanhaId"><option value="">Nenhuma</option></select><div class="invalid-feedback"></div></div>
+          <div class="col-md-4"><label class="form-label" for="bn-ordem">Ordem</label><input class="form-control" id="bn-ordem" name="ordem" type="number" step="1" value="0"><div class="invalid-feedback"></div></div>
+          <div class="col-md-4"><label class="form-label" for="bn-inicio">Início</label><input class="form-control" id="bn-inicio" name="inicio" type="datetime-local"><div class="invalid-feedback"></div></div>
+          <div class="col-md-4"><label class="form-label" for="bn-fim">Fim</label><input class="form-control" id="bn-fim" name="fim" type="datetime-local"><div class="invalid-feedback"></div></div>
+          <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="bn-ativo" name="ativo" checked><label class="form-check-label" for="bn-ativo">Ativo</label></div></div>
+        </div></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-rs-sec" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-rs">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de cadastro/edição de anúncio -->
+  <div class="modal fade" id="modal-anuncio" tabindex="-1" aria-labelledby="titulo-modal-anuncio" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <form class="modal-content" id="form-anuncio" novalidate>
+        <div class="modal-header">
+          <h2 class="modal-title h3" id="titulo-modal-anuncio">Novo anúncio</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-12"><label class="form-label" for="a-texto">Texto *</label><input class="form-control" id="a-texto" name="texto" maxlength="160" required aria-describedby="a-texto-ajuda"><div class="invalid-feedback"></div><div class="form-text" id="a-texto-ajuda">Ex.: **Frete grátis** em compras acima de R$ 299</div></div>
+            <div class="col-md-8"><label class="form-label" for="a-link">Link <span class="fw-normal text-secondary">(opcional)</span></label><input class="form-control" id="a-link" name="link" maxlength="255" placeholder="produtos.html?promocao=1"><div class="invalid-feedback"></div></div>
+            <div class="col-md-4"><label class="form-label" for="a-icone">Ícone</label><select class="form-select" id="a-icone" name="icone"><option value="megaphone">megaphone</option><option value="truck">truck</option><option value="ticket-perforated">ticket-perforated</option><option value="lightning-charge">lightning-charge</option><option value="credit-card">credit-card</option><option value="percent">percent</option><option value="gift">gift</option><option value="arrow-repeat">arrow-repeat</option><option value="star">star</option><option value="fire">fire</option><option value="vinyl">vinyl</option><option value="calendar-event">calendar-event</option></select><div class="invalid-feedback"></div></div>
+            <div class="col-md-4"><label class="form-label" for="a-ordem">Ordem</label><input class="form-control" id="a-ordem" name="ordem" type="number" step="1" value="0"></div>
+            <div class="col-md-4"><label class="form-label" for="a-inicio">Início</label><input class="form-control" id="a-inicio" name="inicio" type="datetime-local"><div class="invalid-feedback"></div></div>
+            <div class="col-md-4"><label class="form-label" for="a-fim">Fim</label><input class="form-control" id="a-fim" name="fim" type="datetime-local"><div class="invalid-feedback"></div></div>
+            <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="a-ativo" name="ativo" checked><label class="form-check-label" for="a-ativo">Ativo</label></div></div>
+            <div class="col-12"><span class="form-label d-block">Prévia</span><div class="rs-aviso rounded-3" id="a-previa"></div></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-rs-sec" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-rs">Salvar anúncio</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de cadastro/edição de cupom -->
+  <div class="modal fade" id="modal-cupom" tabindex="-1" aria-labelledby="titulo-modal-cupom" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <form class="modal-content" id="form-cupom" novalidate>
+        <div class="modal-header">
+          <h2 class="modal-title h3" id="titulo-modal-cupom">Novo cupom</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-4"><label class="form-label" for="c-codigo">Código *</label><input class="form-control text-uppercase" id="c-codigo" name="codigo" maxlength="20" required autocomplete="off"><div class="invalid-feedback"></div></div>
+            <div class="col-md-4"><label class="form-label" for="c-tipo">Tipo *</label>
+              <select class="form-select" id="c-tipo" name="tipo" required>
+                <option value="percentual">Percentual (%)</option>
+                <option value="valor">Valor fixo (R$)</option>
+                <option value="frete_gratis">Frete grátis</option>
+              </select><div class="invalid-feedback"></div></div>
+            <div class="col-md-4" id="campo-valor-cupom"><label class="form-label" for="c-valor">Valor *</label><input class="form-control" id="c-valor" name="valor" type="number" min="0" step="0.01"><div class="invalid-feedback"></div></div>
+            <div class="col-md-4"><label class="form-label" for="c-minimo">Pedido mínimo (R$)</label><input class="form-control" id="c-minimo" name="pedidoMinimo" type="number" min="0" step="0.01" placeholder="0"><div class="invalid-feedback"></div></div>
+            <div class="col-md-8"><label class="form-label" for="c-categoria">Categoria <span class="fw-normal text-secondary">(opcional)</span></label><select class="form-select" id="c-categoria" name="categoriaId"><option value="">Todos os produtos</option></select><div class="invalid-feedback"></div></div>
+            <div class="col-md-6"><label class="form-label" for="c-inicio">Início</label><input class="form-control" id="c-inicio" name="inicio" type="datetime-local"><div class="invalid-feedback"></div></div>
+            <div class="col-md-6"><label class="form-label" for="c-fim">Fim</label><input class="form-control" id="c-fim" name="fim" type="datetime-local"><div class="invalid-feedback"></div></div>
+            <div class="col-md-6"><label class="form-label" for="c-limite-total">Limite total de usos</label><input class="form-control" id="c-limite-total" name="limiteTotal" type="number" min="1" step="1" placeholder="Sem limite"><div class="invalid-feedback"></div></div>
+            <div class="col-md-6"><label class="form-label" for="c-limite-cliente">Limite por cliente</label><input class="form-control" id="c-limite-cliente" name="limiteCliente" type="number" min="1" step="1" placeholder="Sem limite"><div class="invalid-feedback"></div></div>
+            <div class="col-12"><label class="form-label" for="c-observacao">Observação interna</label><input class="form-control" id="c-observacao" name="observacao" maxlength="160"></div>
+            <div class="col-12 d-grid gap-2">
+              <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="c-newsletter" name="exigeNewsletter"><label class="form-check-label" for="c-newsletter">Exige e-mail inscrito na newsletter</label></div>
+              <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="c-ativo" name="ativo" checked><label class="form-check-label" for="c-ativo">Ativo</label></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-rs-sec" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-rs">Salvar cupom</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="modal fade" id="modal-pedido" tabindex="-1" aria-labelledby="titulo-modal-pedido" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
       <div class="modal-content">
@@ -229,13 +618,21 @@
     </div>
   </div>
 
-  <!-- Dependências primeiro, dados/API depois, app.js antes do controlador específico da página. -->
+  <div class="rs-seletor-imagens" id="seletor-imagens" role="region" aria-label="Imagens do site" hidden>
+    <div class="d-flex flex-wrap gap-2 mb-2">
+      <label class="visually-hidden" for="seletor-busca">Buscar imagem</label>
+      <input type="search" class="form-control form-control-sm rs-seletor-busca" id="seletor-busca" placeholder="Buscar pelo nome do arquivo">
+      <label class="visually-hidden" for="seletor-pasta">Pasta</label>
+      <select class="form-select form-select-sm rs-seletor-pasta" id="seletor-pasta"><option value="">Todas as pastas</option></select>
+      <button type="button" class="btn-close flex-shrink-0 align-self-center" id="seletor-fechar" aria-label="Fechar a lista de imagens"></button>
+    </div>
+    <div class="rs-seletor-grade" id="seletor-grade"></div>
+    <p class="small text-secondary mb-0 mt-2" id="seletor-info" aria-live="polite"></p>
+  </div>
+
+  <!-- Bibliotecas primeiro e app.js antes do controlador específico da página. -->
   <script src="vendor/jquery/jquery.min.js"></script>
   <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-  <script src="js/compartilhado/config.js"></script>
-  <script src="js/compartilhado/fotos.js"></script>
-  <script src="js/demo/dados.js"></script>
-  <script src="js/demo/api-local.js"></script>
   <script src="js/compartilhado/app.js"></script>
   <script src="js/paginas/admin.js"></script>
 </body>

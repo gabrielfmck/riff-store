@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<!-- Prazos e valores de entrega por região (conteúdo estático; a regra fica no servidor). -->
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <!-- O viewport faz os tamanhos responsivos acompanharem a largura real do dispositivo. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrega e prazos | Riff Store</title>
+  <meta name="description" content="Prazos e valores de frete da Riff Store por região do Brasil.">
+  <link rel="icon" href="img/site/favicon.svg" type="image/svg+xml">
+  <!-- A ordem das folhas preserva o Bootstrap como base e aplica style.css por último. -->
+  <link rel="stylesheet" href="css/fontes.css">
+  <link rel="stylesheet" href="vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-pagina="entrega">
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+  <!-- app.js monta o cabeçalho comum, seus links e os indicadores de sessão/carrinho. -->
+  <header id="topo"></header>
+
+  <!-- main identifica o conteúdo principal e é o destino do link acessível de pular navegação. -->
+  <main id="conteudo">
+    <section class="rs-pagina-topo" data-bg-foto="posteres-parede-2">
+      <div class="container">
+        <nav aria-label="Trilha de navegação"><ol class="breadcrumb mb-2"><li class="breadcrumb-item"><a href="index.html">Home</a></li><li class="breadcrumb-item active" aria-current="page">Entrega e prazos</li></ol></nav>
+        <h1>Entrega e prazos</h1>
+      </div>
+    </section>
+    <div class="container py-5">
+      <p class="alert alert-secondary small"><i class="bi bi-mortarboard me-1" aria-hidden="true"></i>A Riff Store é um projeto acadêmico (Programação para Web I – FACOM/UFU). Nenhuma venda, cobrança ou entrega real é feita; as regras abaixo descrevem como a loja funcionaria.</p>
+      <article class="rs-pagina-texto">
+        <h2>Frete por região</h2>
+        <p>O frete é calculado pelo CEP de entrega. O prazo conta em dias úteis a partir da confirmação do pagamento.</p>
+        <div class="table-responsive">
+          <table class="table">
+            <caption class="visually-hidden">Valores e prazos de frete por região</caption>
+            <thead><tr><th scope="col">Região</th><th scope="col">Frete</th><th scope="col">Prazo</th></tr></thead>
+            <tbody>
+              <tr><td>Minas Gerais</td><td>R$ 14,90</td><td>2 a 4 dias úteis</td></tr>
+              <tr><td>SP, RJ e ES</td><td>R$ 19,90</td><td>3 a 6 dias úteis</td></tr>
+              <tr><td>Sul e Centro-Oeste</td><td>R$ 24,90</td><td>4 a 8 dias úteis</td></tr>
+              <tr><td>Nordeste</td><td>R$ 29,90</td><td>6 a 12 dias úteis</td></tr>
+              <tr><td>Norte</td><td>R$ 34,90</td><td>8 a 15 dias úteis</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><strong>Frete grátis</strong> em compras a partir de <span id="entrega-minimo">R$ 299,00</span> em produtos. Você pode simular o frete na página de cada produto e no carrinho.</p>
+        <h2>Acompanhamento</h2>
+        <p>Quando o pedido é enviado, ele recebe um código de rastreio. Acompanhe em <a href="conta.html#pedidos">Meus pedidos</a> ou em <a href="rastrear.html">Rastrear pedido</a>, com o número do pedido e o e-mail da compra.</p>
+        <h2>Embalagem</h2>
+        <p>Discos de vinil seguem em caixa rígida com cantoneiras; pôsteres, em tubo rígido.</p>
+      </article>
+    </div>
+  </main>
+
+  <!-- O rodapé é compartilhado e recebe os contatos e redes sociais das configurações. -->
+  <footer id="rodape"></footer>
+
+  <!-- Bibliotecas primeiro e app.js antes do controlador específico da página. -->
+  <script src="vendor/jquery/jquery.min.js"></script>
+  <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="js/compartilhado/app.js"></script>
+  <script src="js/paginas/entrega.js"></script>
+</body>
+</html>

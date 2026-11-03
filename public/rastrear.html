@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<!-- Rastreio de pedido sem login: número do pedido e e-mail da compra. rastrear.js consulta a API. -->
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <!-- O viewport faz os tamanhos responsivos acompanharem a largura real do dispositivo. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rastrear pedido | Riff Store</title>
+  <meta name="description" content="Acompanhe a entrega do seu pedido na Riff Store com o número do pedido e o e-mail da compra.">
+  <link rel="icon" href="img/site/favicon.svg" type="image/svg+xml">
+  <!-- A ordem das folhas preserva o Bootstrap como base e aplica style.css por último. -->
+  <link rel="stylesheet" href="css/fontes.css">
+  <link rel="stylesheet" href="vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-pagina="rastrear">
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+  <!-- app.js monta o cabeçalho comum, seus links e os indicadores de sessão/carrinho. -->
+  <header id="topo"></header>
+
+  <!-- main identifica o conteúdo principal e é o destino do link acessível de pular navegação. -->
+  <main id="conteudo">
+    <section class="rs-pagina-topo" data-bg-foto="publico-show">
+      <div class="container">
+        <nav aria-label="Trilha de navegação"><ol class="breadcrumb mb-2"><li class="breadcrumb-item"><a href="index.html">Home</a></li><li class="breadcrumb-item active" aria-current="page">Rastrear pedido</li></ol></nav>
+        <h1>Rastrear pedido</h1>
+      </div>
+    </section>
+    <div class="container py-5">
+      <div class="row g-4 g-lg-5">
+        <div class="col-lg-5">
+          <form class="rs-painel" id="form-rastrear" novalidate>
+            <p class="text-secondary small">Use o número que aparece na confirmação da compra (ex.: #0048) e o e-mail informado no pedido.</p>
+            <div class="mb-3">
+              <label for="rastrear-numero" class="form-label">Número do pedido</label>
+              <input type="text" class="form-control" id="rastrear-numero" name="numero" inputmode="numeric" placeholder="#0048" required>
+              <div class="invalid-feedback"></div>
+            </div>
+            <div class="mb-3">
+              <label for="rastrear-email" class="form-label">E-mail da compra</label>
+              <input type="email" class="form-control" id="rastrear-email" name="email" autocomplete="email" required>
+              <div class="invalid-feedback"></div>
+            </div>
+            <button type="submit" class="btn btn-rs w-100"><i class="bi bi-search me-1" aria-hidden="true"></i>Rastrear</button>
+          </form>
+        </div>
+        <div class="col-lg-7">
+          <div id="rastrear-resultado" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- O rodapé é compartilhado e recebe os contatos e redes sociais das configurações. -->
+  <footer id="rodape"></footer>
+
+  <!-- Bibliotecas primeiro e app.js antes do controlador específico da página. -->
+  <script src="vendor/jquery/jquery.min.js"></script>
+  <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="js/compartilhado/app.js"></script>
+  <script src="js/paginas/rastrear.js"></script>
+</body>
+</html>

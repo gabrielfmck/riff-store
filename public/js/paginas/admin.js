@@ -7,7 +7,8 @@
 $(function () {
   const { api, esc, moeda, data, dataHora, aviso, mostrarErros, limparErros, exigirLogin, estrelas } = RS;
   const STATUS = [['recebido', 'Recebido'], ['em_separacao', 'Em separação'], ['enviado', 'Enviado'], ['entregue', 'Entregue']];
-  const NOME_STATUS = Object.fromEntries(STATUS);
+  const NOME_STATUS = { ...Object.fromEntries(STATUS), cancelado: 'Cancelado' };
+  const SITUACOES = { pendente: 'Aguardando pagamento', aprovado: 'Pago', expirado: 'Vencido' };
   const ASSUNTOS = { duvida: 'Dúvida sobre produto', pedido: 'Meu pedido', troca: 'Troca ou devolução', sugestao: 'Sugestão', outro: 'Outro assunto' };
   const PAGAMENTOS = { pix: 'Pix', cartao: 'Cartão de crédito', boleto: 'Boleto' };
   const num = id => `#${String(id).padStart(4, '0')}`;
@@ -24,13 +25,16 @@ $(function () {
       categorias = c;
       $('#p-categoria').html(c.map(x => `<option value="${x.id}">${esc(x.nome)}</option>`).join(''));
       $('#filtro-cat-admin').append(c.map(x => `<option value="${esc(x.slug)}">${esc(x.nome)}</option>`).join(''));
+      $('#c-categoria').append(c.map(x => `<option value="${x.id}">${esc(x.nome)}</option>`).join(''));
+      $('#ca-categoria, #rp-categoria').append(c.map(x => `<option value="${x.id}">${esc(x.nome)}</option>`).join(''));
     });
     abrirSecao();
+    carregarImagens();
   });
 
   // ------------------------------------------------------------------ Navegação por seções (#hash)
   const carregadores = {
-    dashboard: carregarResumo, produtos: carregarProdutos, pedidos: carregarPedidos, usuarios: carregarUsuarios,
+    dashboard: carregarResumo, relatorios: carregarRelatorios, produtos: carregarProdutos, cupons: carregarCupons, promocoes: carregarPromocoes, banners: carregarBanners, anuncios: carregarAnuncios, 'avise-me': carregarAviseMe, pedidos: carregarPedidos, usuarios: carregarUsuarios,
     avaliacoes: carregarAvaliacoes, mensagens: carregarMensagens, configuracoes: carregarConfig
   };
   function abrirSecao() {
@@ -51,6 +55,8 @@ $(function () {
   function atualizarBadges(r) {
     $('#badge-pedidos').text(r.pedidos.aguardando).prop('hidden', !r.pedidos.aguardando);
     $('#badge-mensagens').text(r.mensagensNaoLidas).prop('hidden', !r.mensagensNaoLidas);
+    $('#badge-estoque').text(r.alertasEstoque).prop('hidden', !r.alertasEstoque)
+      .attr('title', `${r.alertasEstoque} ${r.alertasEstoque === 1 ? 'produto' : 'produtos'} com estoque baixo`);
   }
 
   // ------------------------------------------------------------------ Dashboard
@@ -69,6 +75,7 @@ $(function () {
             <div><div class="valor">${v}</div><div class="rot fw-semibold text-dark">${rot}</div><div class="rot">${sub}</div></div></div>
         </div>`).join(''));
 
+      desenharEstoqueBaixo(r);
       $('#tabela-recentes').html(r.recentes.map(p => `
         <tr><td><strong>${num(p.id)}</strong></td><td>${esc(p.nome_cliente)}</td><td>${data(p.criado_em)}</td><td>${moeda(p.total)}</td><td>${statusBadge(p.status)}</td></tr>`).join('')
         || '<tr><td colspan="5" class="text-secondary">Nenhum pedido ainda.</td></tr>');
@@ -90,13 +97,262 @@ $(function () {
     }).catch(err => aviso(err.erro, 'erro'));
   }
 
+  // Alertas de estoque: o nível vem com ícone e texto, não só com cor.
+  function desenharEstoqueBaixo(r) {
+    const total = r.alertasEstoque;
+    $('#total-estoque-baixo').text(total ? `(${total} ${total === 1 ? 'produto' : 'produtos'})` : '');
+    const nivel = estoque => (estoque === 0
+      ? '<span class="rs-nivel-estoque esgotado"><i class="bi bi-x-octagon-fill" aria-hidden="true"></i> Esgotado</span>'
+      : `<span class="rs-nivel-estoque baixo"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> ${estoque} ${estoque === 1 ? 'unidade' : 'unidades'}</span>`);
+    $('#lista-estoque-baixo').html(r.estoqueBaixo.map(i => `
+      <li>
+        <img src="${esc(i.imagem)}" alt="" width="44" height="44" loading="lazy">
+        <div class="flex-grow-1 min-w-0">
+          <a class="fw-semibold d-block text-truncate" href="produto.html?slug=${encodeURIComponent(i.slug)}" target="_blank">${esc(i.nome)}</a>
+          <span class="small text-secondary">${esc(i.banda)}</span>
+          ${i.tamanhos.length ? `<ul class="rs-tamanhos-alerta" aria-label="Tamanhos com estoque baixo">${i.tamanhos.map(t => `
+            <li class="${t.estoque === 0 ? 'esgotado' : ''}"><strong>${esc(t.tamanho)}</strong> ${t.estoque === 0 ? 'esgotado' : `${t.estoque} un.`}</li>`).join('')}</ul>` : ''}
+        </div>
+        ${i.tamanhos.length ? '' : nivel(i.estoque)}
+      </li>`).join('') || '<li class="text-secondary small"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Nenhum produto com estoque baixo.</li>');
+    $('#ver-estoque-baixo').prop('hidden', !total).text(total > r.estoqueBaixo.length ? `Ver todos os ${total}` : 'Ajustar estoque');
+  }
+  // O atalho abre a lista de produtos já filtrada pelo estoque baixo.
+  $('#ver-estoque-baixo').on('click', () => $('#filtro-situacao').val('baixo'));
+
+  // ------------------------------------------------------------------ Relatórios
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const isoDia = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const compacto = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
+  const moedaCompacta = v => (v >= 1000 ? `R$ ${compacto.format(v)}` : moeda(v).replace(/,00$/, ''));
+  const inteiro = v => new Intl.NumberFormat('pt-BR').format(v);
+  const pct = (v, total) => (total ? `${(v / total * 100).toFixed(1).replace('.', ',').replace(/,0$/, '')}%` : '0%');
+  const rotuloChave = (chave, mes) => {
+    const [a, m, d] = chave.split('-');
+    return mes ? `${MESES[m - 1]}/${a.slice(2)}` : `${d}/${m}`;
+  };
+
+  function definirPeriodo(tipo) {
+    const ate = new Date();
+    const de = tipo === 'ano' ? new Date(ate.getFullYear(), 0, 1) : new Date(ate.getFullYear(), ate.getMonth(), ate.getDate() - (Number(tipo) - 1));
+    $('#rel-de').val(isoDia(de));
+    $('#rel-ate').val(isoDia(ate));
+    $('[data-periodo]').attr('aria-pressed', 'false').removeClass('active');
+    $(`[data-periodo="${tipo}"]`).attr('aria-pressed', 'true').addClass('active');
+  }
+
+  function carregarRelatorios() {
+    if (!$('#rel-de').val() || !$('#rel-ate').val()) definirPeriodo('30');
+    const de = $('#rel-de').val();
+    const ate = $('#rel-ate').val();
+    if (de > ate) { mostrarErros($('#form-periodo'), { ate: 'A data final deve ser depois da inicial.' }); return; }
+    limparErros($('#form-periodo'));
+    const qs = `de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}`;
+    $('[data-csv]').each(function () { this.href = `/api/admin/relatorios/csv?tipo=${$(this).data('csv')}&${qs}`; });
+    $('#csv-pedidos').attr('href', `/api/admin/relatorios/csv?tipo=pedidos&${qs}`);
+    $('#rel-vendas, #rel-categorias, #rel-pagamentos').html('<div class="rs-esqueleto" style="height:160px"></div>');
+    api('GET', `/api/admin/relatorios?${qs}`).then(desenharRelatorio).catch(err => aviso(err.erro, 'erro'));
+  }
+  $('[data-periodo]').on('click', function () { definirPeriodo(String($(this).data('periodo'))); carregarRelatorios(); });
+  $('#rel-de, #rel-ate').on('change', () => $('[data-periodo]').attr('aria-pressed', 'false').removeClass('active'));
+  $('#form-periodo').on('submit', function (e) { e.preventDefault(); carregarRelatorios(); });
+
+  function desenharRelatorio(r) {
+    const { resumo, periodo } = r;
+    const fmtData = d => d.split('-').reverse().join('/');
+    $('#rel-legenda').text(`${fmtData(periodo.de)} a ${fmtData(periodo.ate)} (${periodo.dias} ${periodo.dias === 1 ? 'dia' : 'dias'}). `
+      + (resumo.cancelados ? `${resumo.cancelados} ${resumo.cancelados === 1 ? 'pedido cancelado não entra' : 'pedidos cancelados não entram'} nas somas.` : 'Nenhum pedido cancelado no período.'));
+
+    const tiles = [
+      ['Faturamento', moeda(resumo.faturamento), `${moeda(resumo.frete)} de frete`],
+      ['Pedidos', inteiro(resumo.pedidos), `${inteiro(resumo.clientes)} ${resumo.clientes === 1 ? 'cliente' : 'clientes'}`],
+      ['Ticket médio', moeda(resumo.ticketMedio), 'faturamento ÷ pedidos'],
+      ['Itens vendidos', inteiro(resumo.itens), resumo.pedidos ? `${(resumo.itens / resumo.pedidos).toFixed(1).replace('.', ',')} por pedido` : '–'],
+      ['Descontos concedidos', moeda(resumo.descontos), 'promoções, cupons e Pix']
+    ];
+    $('#rel-indicadores').html(tiles.map(([rot, valor, sub]) => `
+      <div class="col-6 col-lg"><div class="rs-stat"><span class="rot">${rot}</span><strong class="valor">${valor}</strong><span class="sub">${sub}</span></div></div>`).join(''));
+
+    // Vendas no tempo: colunas (por dia ou, em períodos longos, por mês)
+    const mes = periodo.agrupamento === 'mes';
+    $('#titulo-rel-vendas').text(mes ? 'Vendas por mês' : 'Vendas por dia');
+    $('#rel-vendas-col').text(mes ? 'Mês' : 'Data');
+    graficoColunas($('#rel-vendas'), r.vendas.map(v => ({
+      rotulo: rotuloChave(v.chave, mes), valor: v.total,
+      dica: `${mes ? rotuloChave(v.chave, true) : fmtData(v.chave)}\n${moeda(v.total)}\n${v.pedidos} ${v.pedidos === 1 ? 'pedido' : 'pedidos'}`
+    })));
+    $('#rel-vendas').attr('aria-label', `Gráfico de colunas: total vendido ${mes ? 'por mês' : 'por dia'} no período. Os valores estão na tabela abaixo.`);
+    $('#rel-vendas-tabela').html(r.vendas.map(v => `<tr><td>${mes ? rotuloChave(v.chave, true) : fmtData(v.chave)}</td><td class="text-end">${v.pedidos}</td><td class="text-end">${moeda(v.total)}</td></tr>`).join(''));
+
+    // Categorias e formas de pagamento: barras horizontais (comparação de valores)
+    const totalCat = r.categorias.reduce((s, c) => s + c.receita, 0);
+    graficoBarras($('#rel-categorias'), r.categorias.map(c => ({
+      rotulo: c.categoria, valor: c.receita, texto: `${moedaCompacta(c.receita)} · ${pct(c.receita, totalCat)}`,
+      dica: `${c.categoria}\n${moeda(c.receita)} (${pct(c.receita, totalCat)})\n${inteiro(c.quantidade)} ${c.quantidade === 1 ? 'unidade' : 'unidades'}`
+    })), 'Nenhuma venda no período.');
+    $('#rel-categorias-tabela').html(r.categorias.map(c => `<tr><td>${esc(c.categoria)}</td><td class="text-end">${inteiro(c.quantidade)}</td><td class="text-end">${moeda(c.receita)}</td></tr>`).join('')
+      || '<tr><td colspan="3" class="text-secondary">Nenhuma venda no período.</td></tr>');
+
+    const totalPag = r.pagamentos.reduce((s, c) => s + c.total, 0);
+    graficoBarras($('#rel-pagamentos'), r.pagamentos.map(c => ({
+      rotulo: c.nome, valor: c.total, texto: `${moedaCompacta(c.total)} · ${pct(c.total, totalPag)}`,
+      dica: `${c.nome}\n${moeda(c.total)} (${pct(c.total, totalPag)})\n${c.pedidos} ${c.pedidos === 1 ? 'pedido' : 'pedidos'}`
+    })), 'Nenhuma venda no período.');
+    $('#rel-pagamentos-tabela').html(r.pagamentos.map(c => `<tr><td>${esc(c.nome)}</td><td class="text-end">${c.pedidos}</td><td class="text-end">${moeda(c.total)}</td><td class="text-end">${pct(c.total, totalPag)}</td></tr>`).join('')
+      || '<tr><td colspan="4" class="text-secondary">Nenhuma venda no período.</td></tr>');
+
+    $('#rel-produtos').html(r.maisVendidos.map((p, i) => `
+      <tr><td class="text-secondary">${i + 1}</td>
+        <td><a class="fw-semibold" href="produto.html?slug=${encodeURIComponent(p.slug)}" target="_blank">${esc(p.nome)}</a><br><span class="small text-secondary">${esc(p.banda)} · ${esc(p.categoria)}</span></td>
+        <td class="text-end">${inteiro(p.quantidade)}</td><td class="text-end text-nowrap">${moeda(p.receita)}</td></tr>`).join('')
+      || '<tr><td colspan="4" class="text-secondary">Nenhuma venda no período.</td></tr>');
+
+    const TIPOS = { percentual: 'Percentual', valor: 'Valor fixo', frete_gratis: 'Frete grátis' };
+    $('#rel-cupons').html(r.cupons.map(c => `
+      <tr><td><code>${esc(c.codigo)}</code><br><span class="small text-secondary">${TIPOS[c.tipo] || ''}</span></td>
+        <td class="text-end">${c.usos}</td><td class="text-end text-nowrap">${moeda(c.desconto)}</td><td class="text-end text-nowrap">${moeda(c.vendas)}</td></tr>`).join('')
+      || '<tr><td colspan="4" class="text-secondary">Nenhum cupom usado no período.</td></tr>');
+  }
+
+  // Escala com valores redondos (1, 2, 2,5 ou 5 × potência de 10) e 4 divisões no máximo.
+  function escala(max) {
+    if (max <= 0) return { topo: 100, passo: 25 };
+    const bruto = max / 4;
+    const pot = 10 ** Math.floor(Math.log10(bruto));
+    const passo = [1, 2, 2.5, 5, 10].map(m => m * pot).find(x => x >= bruto);
+    return { topo: Math.ceil(max / passo) * passo, passo };
+  }
+
+  // Perto das bordas, o rótulo da coluna se alinha para dentro do gráfico em vez de ficar centralizado.
+  const ladoRotulo = (i, n) => (n > 4 && i >= n - 2 ? 'fim' : n > 4 && i <= 1 ? 'inicio' : '');
+  // Colunas finas com dica ao passar o mouse; só a maior coluna recebe o valor escrito.
+  function graficoColunas($alvo, dados) {
+    const max = Math.max(0, ...dados.map(d => d.valor));
+    const { topo, passo } = escala(max);
+    // Um rótulo de data a cada ~64px de largura, e nenhum colado à borda direita (não seria cortado, mas vazaria).
+    const largura = Math.max($alvo.width() || 600, 100); // width() já desconta o espaço da escala
+    const faixa = largura / dados.length;
+    const salto = Math.ceil(dados.length / Math.max(2, Math.floor(largura / 64)));
+    const mostrarRotulo = i => i % salto === 0 && (dados.length - i - 0.5) * faixa >= 20;
+    const iMax = max > 0 ? dados.findIndex(d => d.valor === max) : -1;
+    const linhas = [];
+    for (let v = 0; v <= topo + 1e-9; v += passo) linhas.push(v);
+    $alvo.html(`
+      <div class="rs-colunas-grade" aria-hidden="true">${linhas.map(v => `<div style="bottom:${v / topo * 100}%"><span>${moedaCompacta(v)}</span></div>`).join('')}</div>
+      <div class="rs-colunas-plot">${dados.map((d, i) => `
+        <div class="rs-coluna-faixa" data-dica="${esc(d.dica)}">
+          ${i === iMax ? `<span class="rs-coluna-valor ${ladoRotulo(i, dados.length)}" style="bottom:${d.valor / topo * 100}%">${moedaCompacta(d.valor)}</span>` : ''}
+          <div class="rs-coluna" style="height:${d.valor / topo * 100}%"></div>
+        </div>`).join('')}</div>
+      <div class="rs-colunas-eixo" aria-hidden="true">${dados.map((d, i) => `<span>${mostrarRotulo(i) ? esc(d.rotulo) : ''}</span>`).join('')}</div>`);
+  }
+
+  // Barras horizontais: rótulo à esquerda e valor na ponta da barra.
+  function graficoBarras($alvo, dados, vazio) {
+    if (!dados.length) { $alvo.html(`<p class="text-secondary small mb-0">${vazio}</p>`); return; }
+    const max = Math.max(...dados.map(d => d.valor), 0.01);
+    $alvo.html(`<ul class="rs-barras-lista">${dados.map(d => `
+      <li data-dica="${esc(d.dica)}">
+        <span class="rotulo">${esc(d.rotulo)}</span>
+        <span class="trilho"><span class="barra" style="width:${d.valor / max * 72}%"></span><span class="valor">${esc(d.texto)}</span></span>
+      </li>`).join('')}</ul>`);
+  }
+
+  // Dica dos gráficos: uma por gráfico, posicionada sobre a marca apontada.
+  $('[data-painel="relatorios"]').on('mouseenter', '[data-dica]', function () {
+    const $grafico = $(this).closest('.rs-colunas, .rs-barras');
+    let $dica = $grafico.children('.rs-dica');
+    if (!$dica.length) $dica = $('<div class="rs-dica" role="presentation"></div>').appendTo($grafico);
+    const marca = $(this).find('.rs-coluna, .barra')[0] || this;
+    const g = $grafico[0].getBoundingClientRect();
+    const m = marca.getBoundingClientRect();
+    $dica.text(this.dataset.dica).addClass('visivel');
+    const largura = $dica.outerWidth();
+    const x = Math.min(Math.max(m.left - g.left + m.width / 2 - largura / 2, 0), g.width - largura);
+    const y = Math.max(m.top - g.top - $dica.outerHeight() - 8, 0);
+    $dica.css({ left: x, top: y });
+  }).on('mouseleave', '[data-dica]', function () {
+    $(this).closest('.rs-colunas, .rs-barras').children('.rs-dica').removeClass('visivel');
+  });
+
+  // ------------------------------------------------------------------ Seletor de imagens
+  // Lista as imagens que já existem em public/img e preenche o campo escolhido (sem endereço externo).
+  let imagens = null;
+  let alvoImagem = null;
+  const LIMITE_GRADE = 60;
+  function carregarImagens() {
+    if (!imagens) {
+      imagens = api('GET', '/api/admin/imagens').then(lista => {
+        $('#lista-imagens').html(lista.map(i => `<option value="${esc(i.caminho)}">`).join(''));
+        $('#seletor-pasta').append([...new Set(lista.map(i => i.pasta))].map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join(''));
+        return lista;
+      }).catch(err => { imagens = null; aviso(err.erro, 'erro'); return []; });
+    }
+    return imagens;
+  }
+  function desenharSeletor() {
+    carregarImagens().then(lista => {
+      if (!alvoImagem) return;
+      const busca = $('#seletor-busca').val().toLowerCase().trim();
+      const pasta = $('#seletor-pasta').val();
+      const atuais = alvoImagem.campo.value.split(',').map(v => v.trim());
+      const filtradas = lista.filter(i => (!pasta || i.pasta === pasta) && (!busca || i.caminho.toLowerCase().includes(busca)));
+      $('#seletor-grade').html(filtradas.slice(0, LIMITE_GRADE).map(i => {
+        const nome = i.caminho.split('/').pop();
+        const escolhida = atuais.includes(i.caminho);
+        return `<button type="button" class="rs-seletor-item${escolhida ? ' escolhida' : ''}" data-caminho="${esc(i.caminho)}" title="${esc(i.caminho)}" aria-pressed="${escolhida}">
+          <img src="${esc(i.caminho)}" alt="" width="84" height="84" loading="lazy"><span>${esc(nome)}</span></button>`;
+      }).join('') || '<p class="small text-secondary mb-0">Nenhuma imagem encontrada.</p>');
+      $('#seletor-info').text(filtradas.length > LIMITE_GRADE
+        ? `Mostrando ${LIMITE_GRADE} de ${filtradas.length} imagens. Use a busca para encontrar outras.`
+        : `${filtradas.length} ${filtradas.length === 1 ? 'imagem' : 'imagens'}.`);
+    });
+  }
+  function fecharSeletor(devolverFoco = true) {
+    if (!alvoImagem) return;
+    const botao = alvoImagem.botao;
+    $(botao).attr('aria-expanded', 'false');
+    $('#seletor-imagens').prop('hidden', true).appendTo('body');
+    alvoImagem = null;
+    if (devolverFoco) botao.focus();
+  }
+  $(document).on('click', '[data-escolher-imagem]', function () {
+    if (alvoImagem && alvoImagem.botao === this) return fecharSeletor();
+    fecharSeletor(false);
+    alvoImagem = { botao: this, campo: document.getElementById(this.dataset.escolherImagem), varias: this.hasAttribute('data-varias') };
+    $(this).attr('aria-expanded', 'true');
+    $('#seletor-imagens').insertAfter($(this).closest('.input-group')).prop('hidden', false);
+    $('#seletor-busca').val('').trigger('focus');
+    desenharSeletor();
+  });
+  $('#seletor-busca').on('input', desenharSeletor);
+  $('#seletor-pasta').on('change', desenharSeletor);
+  $('#seletor-fechar').on('click', () => fecharSeletor());
+  $('#seletor-grade').on('click', '[data-caminho]', function () {
+    const { campo, varias } = alvoImagem;
+    const caminho = this.dataset.caminho;
+    if (varias) {
+      const lista = campo.value.split(',').map(v => v.trim()).filter(Boolean);
+      if (!lista.includes(caminho)) lista.push(caminho);
+      campo.value = lista.join(',');
+    } else {
+      campo.value = caminho;
+    }
+    $(campo).trigger('change').removeClass('is-invalid');
+    fecharSeletor();
+  });
+  // Esc fecha só a lista de imagens, sem fechar a janela do formulário.
+  $('#seletor-imagens').on('keydown', function (e) {
+    if (e.key === 'Escape') { e.stopPropagation(); fecharSeletor(); }
+  });
+  $('.modal').on('hide.bs.modal', () => fecharSeletor(false));
+
   // ------------------------------------------------------------------ Produtos
   function carregarProdutos() {
     $('#tabela-produtos').html('<tr><td colspan="6"><div class="rs-esqueleto" style="height:80px"></div></td></tr>');
     return api('GET', '/api/admin/produtos').then(lista => {
       produtos = lista;
       $('#lista-bandas-admin').html([...new Set(lista.map(p => p.banda))].map(b => `<option value="${esc(b)}">`).join(''));
-      $('#lista-imagens').html(lista.map(p => `<option value="${esc(p.imagem)}">`).join(''));
       desenharProdutos();
     }).catch(err => $('#tabela-produtos').html(erroTabela(6)(err)));
   }
@@ -109,18 +365,16 @@ $(function () {
     const lista = produtos.filter(p =>
       (!busca || p.nome.toLowerCase().includes(busca) || p.banda.toLowerCase().includes(busca)) &&
       (!cat || p.categoria.slug === cat) &&
-      (!sit || (sit === 'esgotado' && p.estoque === 0) || (sit === 'baixo' && p.estoque > 0 && p.estoque <= 5) ||
+      (!sit || (sit === 'esgotado' && p.estoque === 0) || (sit === 'baixo' && estoqueBaixo(p)) ||
         (sit === 'promocao' && p.precoOriginal) || (sit === 'inativo' && !p.ativo)));
-    const nomes = { novo: 'Novo', promocao: 'Promoção', esgotado: 'Esgotado' };
     $('#tabela-produtos').html(lista.map(p => `
       <tr class="${p.ativo ? '' : 'inativo'}">
         <td><div class="d-flex align-items-center gap-2"><img src="${esc(p.imagem)}" alt="">
           <div><strong class="d-block lh-sm">${esc(p.nome)}</strong><span class="small text-secondary">${esc(p.banda)}${p.ativo ? '' : ' · <em>inativo</em>'}</span></div></div></td>
         <td class="small">${esc(p.categoria.nome)}</td>
         <td class="text-nowrap">${moeda(p.precoFinal)}${p.precoOriginal ? `<br><small class="text-secondary text-decoration-line-through">${moeda(p.precoOriginal)}</small>` : ''}</td>
-        <td><label class="visually-hidden" for="est-${p.id}">Estoque de ${esc(p.nome)}</label>
-          <input type="number" min="0" class="form-control form-control-sm rs-estoque-input ${p.estoque === 0 ? 'border-danger' : p.estoque <= 5 ? 'border-warning' : ''}" id="est-${p.id}" value="${p.estoque}" data-estoque="${p.id}"></td>
-        <td>${p.selos.map(s => `<span class="rs-selo rs-selo-${s} d-inline-block mb-1">${nomes[s]}</span>`).join(' ') || '<span class="text-secondary small">–</span>'}</td>
+        <td>${celulaEstoque(p)}</td>
+        <td class="rs-selos-admin">${RS.selos(p, { soSelos: true }) || '<span class="text-secondary small">–</span>'}</td>
         <td class="text-end text-nowrap">
           <a class="btn btn-sm btn-light" href="produto.html?slug=${encodeURIComponent(p.slug)}" target="_blank" title="Ver na loja" aria-label="Ver ${esc(p.nome)} na loja"><i class="bi bi-eye"></i></a>
           <button class="btn btn-sm btn-light" data-editar="${p.id}" title="Editar" aria-label="Editar ${esc(p.nome)}"><i class="bi bi-pencil"></i></button>
@@ -128,6 +382,26 @@ $(function () {
         </td>
       </tr>`).join('') || '<tr><td colspan="6" class="text-secondary">Nenhum produto encontrado.</td></tr>');
   }
+  // Estoque baixo: algum tamanho (no vestuário) ou o produto com 5 unidades ou menos, como no dashboard.
+  function estoqueBaixo(p) {
+    return p.temTamanhos && p.variacoes.length ? p.variacoes.some(v => v.estoque <= 5) : p.estoque <= 5;
+  }
+  // Borda de alerta: vermelha quando esgotado, amarela com 5 unidades ou menos.
+  const alerta = estoque => (estoque === 0 ? 'border-danger' : estoque <= 5 ? 'border-warning' : '');
+
+  // Vestuário mostra um campo por tamanho; os demais produtos, um campo com o total.
+  function celulaEstoque(p) {
+    if (!p.temTamanhos) {
+      return `<label class="visually-hidden" for="est-${p.id}">Estoque de ${esc(p.nome)}</label>
+        <input type="number" min="0" class="form-control form-control-sm rs-estoque-input ${alerta(p.estoque)}" id="est-${p.id}" value="${p.estoque}" data-estoque="${p.id}">`;
+    }
+    return `<div class="rs-estoque-tamanhos">${p.variacoes.map(v => `
+        <div><label for="est-${p.id}-${v.tamanho}">${esc(v.tamanho)}</label>
+          <input type="number" min="0" class="form-control form-control-sm ${alerta(v.estoque)}" id="est-${p.id}-${v.tamanho}" value="${v.estoque}"
+            data-variacao="${p.id}" data-tamanho="${esc(v.tamanho)}" aria-label="Estoque de ${esc(p.nome)} no tamanho ${esc(v.tamanho)}"></div>`).join('')}
+      </div><small class="text-secondary">Total: ${p.estoque}</small>`;
+  }
+
   $('#busca-produtos').on('input', desenharProdutos);
   $('#filtro-cat-admin, #filtro-situacao').on('change', desenharProdutos);
 
@@ -138,6 +412,15 @@ $(function () {
     if (!(estoque >= 0)) { aviso('Estoque inválido.', 'erro'); return; }
     api('PATCH', `/api/admin/produtos/${id}`, { estoque })
       .then(() => { aviso('Estoque atualizado.', 'sucesso'); carregarProdutos(); })
+      .catch(err => aviso(err.erro, 'erro'));
+  });
+
+  // Ajuste rápido do estoque de um tamanho (o servidor recalcula o total)
+  $('#tabela-produtos').on('change', '[data-variacao]', function () {
+    const estoque = parseInt(this.value, 10);
+    if (!(estoque >= 0)) { aviso('Estoque inválido.', 'erro'); return; }
+    api('PATCH', `/api/admin/produtos/${$(this).data('variacao')}/variacoes/${encodeURIComponent($(this).data('tamanho'))}`, { estoque })
+      .then(r => { aviso(r.mensagem, 'sucesso'); carregarProdutos(); })
       .catch(err => aviso(err.erro, 'erro'));
   });
 
@@ -173,20 +456,43 @@ $(function () {
       $('#p-promo-fim').val(p.precoPromocional ? paraDatetimeLocal(p.promocaoFimBruto) : '');
       $('#p-imagem').val(p.imagem); $('#p-galeria').val(p.galeria.slice(1).join(','));
       $('#p-tamanhos').prop('checked', p.temTamanhos); $('#p-destaque').prop('checked', p.destaque); $('#p-ativo').prop('checked', p.ativo);
+      $('#p-edicao-limitada').prop('checked', p.edicaoLimitada);
+      p.variacoes.forEach(v => $(`#p-estoque-${v.tamanho}`).val(v.estoque));
     } else {
       $('#p-imagem').val('img/site/sem-imagem.svg');
       $('#p-ativo').prop('checked', true);
     }
     $('#p-previa').attr('src', $('#p-imagem').val());
+    alternarTamanhos();
     modalProduto.show();
   }
+  // Vestuário troca o campo de estoque total pelos campos de cada tamanho.
+  // Ao ligar a opção, o total atual é dividido como sugestão (o resto vai para M e G).
+  function alternarTamanhos() {
+    const ligado = $('#p-tamanhos').is(':checked');
+    $('#campo-estoque-total').prop('hidden', ligado);
+    $('#campo-estoque-tamanhos').prop('hidden', !ligado);
+    if (ligado && $('#campo-estoque-tamanhos input').toArray().every(i => i.value === '')) {
+      const total = parseInt($('#p-estoque').val(), 10) || 0;
+      const resto = total % 4;
+      const extra = { P: resto > 2, M: resto > 0, G: resto > 1, GG: false };
+      $('#campo-estoque-tamanhos input').each(function () { this.value = Math.floor(total / 4) + (extra[$(this).data('tamanho')] ? 1 : 0); });
+    }
+    somarTamanhos();
+  }
+  function somarTamanhos() {
+    $('#p-estoque-soma').text($('#campo-estoque-tamanhos input').toArray().reduce((s, i) => s + (parseInt(i.value, 10) || 0), 0));
+  }
+  $('#p-tamanhos').on('change', alternarTamanhos);
+  $('#campo-estoque-tamanhos').on('input', 'input', somarTamanhos);
+
   $('#novo-produto').on('click', () => abrirProduto(null));
   $('#tabela-produtos').on('click', '[data-editar]', function () { abrirProduto(produtos.find(x => x.id === $(this).data('editar'))); });
   $('#p-imagem').on('change input', function () { $('#p-previa').attr('src', this.value || 'img/site/sem-imagem.svg'); });
   $('#p-previa').on('error', function () { if (!this.src.endsWith('sem-imagem.svg')) this.src = 'img/site/sem-imagem.svg'; });
   $('#p-categoria').on('change', function () {
     const cat = categorias.find(c => String(c.id) === this.value);
-    if (cat && !editando) $('#p-tamanhos').prop('checked', cat.slug === 'camisetas');
+    if (cat && !editando) { $('#p-tamanhos').prop('checked', cat.slug === 'camisetas'); alternarTamanhos(); }
   });
 
   $('#form-produto').on('submit', function (e) {
@@ -200,14 +506,20 @@ $(function () {
       precoPromocional: $('#p-preco-promo').val(),
       promocaoFim: $('#p-promo-fim').val() ? new Date($('#p-promo-fim').val()).toISOString() : '',
       imagem: $('#p-imagem').val().trim(), galeria: $('#p-galeria').val().trim(),
-      temTamanhos: $('#p-tamanhos').is(':checked'), destaque: $('#p-destaque').is(':checked'), ativo: $('#p-ativo').is(':checked')
+      temTamanhos: $('#p-tamanhos').is(':checked'), destaque: $('#p-destaque').is(':checked'), ativo: $('#p-ativo').is(':checked'),
+      edicaoLimitada: $('#p-edicao-limitada').is(':checked'),
+      variacoes: Object.fromEntries($('#campo-estoque-tamanhos input').toArray().map(i => [$(i).data('tamanho'), i.value]))
     };
     // validação no navegador (o servidor valida de novo)
     const erros = {};
     if (d.nome.length < 3) erros.nome = 'Informe o nome do produto.';
     if (!d.banda) erros.banda = 'Informe a banda.';
     if (!(Number(d.preco) > 0)) erros.preco = 'Preço inválido.';
-    if (d.estoque === '' || Number(d.estoque) < 0) erros.estoque = 'Estoque inválido.';
+    if (d.temTamanhos) {
+      Object.entries(d.variacoes).forEach(([t, v]) => { if (v === '' || Number(v) < 0) erros[`estoque_${t}`] = 'Inválido.'; });
+    } else if (d.estoque === '' || Number(d.estoque) < 0) {
+      erros.estoque = 'Estoque inválido.';
+    }
     if (d.descricao.length < 10) erros.descricao = 'Escreva uma descrição.';
     if (!d.imagem) erros.imagem = 'Informe a imagem.';
     if (d.precoPromocional && Number(d.precoPromocional) >= Number(d.preco)) erros.precoPromocional = 'Deve ser menor que o preço normal.';
@@ -217,6 +529,466 @@ $(function () {
     const req = editando ? api('PUT', `/api/admin/produtos/${editando}`, d) : api('POST', '/api/admin/produtos', d);
     req.then(r => { aviso(r.mensagem, 'sucesso'); modalProduto.hide(); carregarProdutos(); })
       .catch(err => (Object.keys(err.campos).length ? mostrarErros($f, err.campos) : aviso(err.erro, 'erro')));
+  });
+
+  // ------------------------------------------------------------------ Cupons
+  let cupons = [];
+  const modalCupom = new bootstrap.Modal('#modal-cupom');
+  let cupomEditando = null;
+
+  // Resumo legível do desconto e das regras de cada cupom
+  function descontoCupom(c) {
+    if (c.tipo === 'percentual') return `${Number(c.valor)}%${c.categoria_nome ? ` em ${esc(c.categoria_nome)}` : ''}`;
+    if (c.tipo === 'valor') return `${moeda(c.valor)}${c.categoria_nome ? ` em ${esc(c.categoria_nome)}` : ''}`;
+    return 'Frete grátis';
+  }
+  function regrasCupom(c) {
+    const regras = [];
+    if (Number(c.pedido_minimo) > 0) regras.push(`Mínimo ${moeda(c.pedido_minimo)}`);
+    if (c.limite_cliente) regras.push(`${c.limite_cliente}x por cliente`);
+    if (c.limite_total) regras.push(`${c.limite_total} usos no total`);
+    if (c.exige_newsletter) regras.push('Só newsletter');
+    return regras.join('<br>') || '<span class="text-secondary">Sem regras extras</span>';
+  }
+  function validadeCupom(c) {
+    const agora = new Date();
+    const situacao = c.fim && new Date(c.fim) < agora ? ' <span class="badge text-bg-secondary">Expirado</span>'
+      : c.inicio && new Date(c.inicio) > agora ? ' <span class="badge text-bg-info">Agendado</span>' : '';
+    if (!c.inicio && !c.fim) return `Sem prazo${situacao}`;
+    return `${c.inicio ? dataHora(c.inicio) : '…'}<br>até ${c.fim ? dataHora(c.fim) : '…'}${situacao}`;
+  }
+
+  function carregarCupons() {
+    $('#tabela-cupons').html('<tr><td colspan="7"><div class="rs-esqueleto" style="height:80px"></div></td></tr>');
+    api('GET', '/api/admin/cupons').then(lista => {
+      cupons = lista;
+      $('#tabela-cupons').html(lista.map(c => `
+        <tr class="${c.ativo ? '' : 'inativo'}">
+          <td><strong>${esc(c.codigo)}</strong>${c.observacao ? `<br><small class="text-secondary">${esc(c.observacao)}</small>` : ''}</td>
+          <td class="text-nowrap">${descontoCupom(c)}</td>
+          <td class="small">${regrasCupom(c)}</td>
+          <td class="small">${validadeCupom(c)}</td>
+          <td class="small text-nowrap">${c.usos}${c.limite_total ? ` / ${c.limite_total}` : ''}<br><span class="text-secondary">${moeda(c.total_desconto)} em descontos</span></td>
+          <td><div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" data-ativar-cupom="${c.id}" ${c.ativo ? 'checked' : ''} aria-label="Cupom ${esc(c.codigo)} ativo"></div></td>
+          <td class="text-end text-nowrap">
+            <button class="btn btn-sm btn-light" data-editar-cupom="${c.id}" title="Editar" aria-label="Editar cupom ${esc(c.codigo)}"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-sm btn-light text-danger" data-excluir-cupom="${c.id}" title="Excluir" aria-label="Excluir cupom ${esc(c.codigo)}"><i class="bi bi-trash3"></i></button>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="7" class="text-secondary">Nenhum cupom cadastrado.</td></tr>');
+    }).catch(err => $('#tabela-cupons').html(erroTabela(7)(err)));
+  }
+
+  // O campo de valor não se aplica ao frete grátis; o rótulo indica % ou R$.
+  function alternarTipoCupom() {
+    const tipo = $('#c-tipo').val();
+    $('#campo-valor-cupom').prop('hidden', tipo === 'frete_gratis');
+    $('#campo-valor-cupom label').text(tipo === 'percentual' ? 'Percentual (%) *' : 'Valor (R$) *');
+  }
+  $('#c-tipo').on('change', alternarTipoCupom);
+
+  function abrirCupom(c) {
+    cupomEditando = c ? c.id : null;
+    const $f = $('#form-cupom');
+    $f[0].reset();
+    limparErros($f);
+    $('#titulo-modal-cupom').text(c ? `Editar cupom ${c.codigo}` : 'Novo cupom');
+    if (c) {
+      $('#c-codigo').val(c.codigo); $('#c-tipo').val(c.tipo); $('#c-valor').val(c.tipo === 'frete_gratis' ? '' : Number(c.valor));
+      $('#c-minimo').val(Number(c.pedido_minimo) || ''); $('#c-categoria').val(c.categoria_id || '');
+      $('#c-inicio').val(paraDatetimeLocal(c.inicio)); $('#c-fim').val(paraDatetimeLocal(c.fim));
+      $('#c-limite-total').val(c.limite_total || ''); $('#c-limite-cliente').val(c.limite_cliente || '');
+      $('#c-observacao').val(c.observacao || ''); $('#c-newsletter').prop('checked', !!c.exige_newsletter); $('#c-ativo').prop('checked', !!c.ativo);
+    }
+    alternarTipoCupom();
+    modalCupom.show();
+  }
+  $('#novo-cupom').on('click', () => abrirCupom(null));
+  $('#tabela-cupons').on('click', '[data-editar-cupom]', function () { abrirCupom(cupons.find(c => c.id === $(this).data('editarCupom'))); });
+
+  $('#tabela-cupons').on('change', '[data-ativar-cupom]', function () {
+    api('PATCH', `/api/admin/cupons/${$(this).data('ativarCupom')}`, { ativo: this.checked })
+      .then(r => { aviso(r.mensagem, 'sucesso'); carregarCupons(); })
+      .catch(err => aviso(err.erro, 'erro'));
+  });
+
+  $('#tabela-cupons').on('click', '[data-excluir-cupom]', function () {
+    const c = cupons.find(x => x.id === $(this).data('excluirCupom'));
+    if (!confirm(`Excluir o cupom ${c.codigo}?\nSe ele já foi usado, será apenas desativado.`)) return;
+    api('DELETE', `/api/admin/cupons/${c.id}`).then(r => { aviso(r.mensagem, 'sucesso'); carregarCupons(); }).catch(err => aviso(err.erro, 'erro'));
+  });
+
+  $('#form-cupom').on('submit', function (e) {
+    e.preventDefault();
+    const $f = $(this);
+    limparErros($f);
+    const local = v => (v ? new Date(v).toISOString() : '');
+    const d = {
+      codigo: $('#c-codigo').val().trim().toUpperCase(), tipo: $('#c-tipo').val(), valor: $('#c-valor').val(),
+      pedidoMinimo: $('#c-minimo').val(), categoriaId: $('#c-categoria').val(),
+      inicio: local($('#c-inicio').val()), fim: local($('#c-fim').val()),
+      limiteTotal: $('#c-limite-total').val(), limiteCliente: $('#c-limite-cliente').val(),
+      observacao: $('#c-observacao').val().trim(), exigeNewsletter: $('#c-newsletter').is(':checked'), ativo: $('#c-ativo').is(':checked')
+    };
+    // validação no navegador (o servidor valida de novo)
+    const erros = {};
+    if (!/^[A-Z0-9_-]{3,20}$/.test(d.codigo)) erros.codigo = 'Use de 3 a 20 letras, números, - ou _.';
+    if (d.tipo !== 'frete_gratis' && !(Number(d.valor) > 0)) erros.valor = 'Informe o valor do desconto.';
+    if (d.tipo === 'percentual' && Number(d.valor) > 100) erros.valor = 'O percentual vai até 100.';
+    if (d.inicio && d.fim && new Date(d.fim) <= new Date(d.inicio)) erros.fim = 'O fim deve ser depois do início.';
+    if (Object.keys(erros).length) return mostrarErros($f, erros);
+
+    const req = cupomEditando ? api('PUT', `/api/admin/cupons/${cupomEditando}`, d) : api('POST', '/api/admin/cupons', d);
+    req.then(r => { aviso(r.mensagem, 'sucesso'); modalCupom.hide(); carregarCupons(); })
+      .catch(err => (Object.keys(err.campos).length ? mostrarErros($f, err.campos) : aviso(err.erro, 'erro')));
+  });
+
+  // ------------------------------------------------------------------ Promoções
+  // Cada tabela (campanhas, regras e kits) usa o mesmo fluxo: listar, abrir o modal, salvar, ativar e excluir.
+  const promo = { campanhas: [], regras: [], kits: [], produtosLista: [] };
+  const modalCampanha = new bootstrap.Modal('#modal-campanha');
+  const modalRegra = new bootstrap.Modal('#modal-regra');
+  const modalKit = new bootstrap.Modal('#modal-kit');
+  let editandoPromo = { campanha: null, regra: null, kit: null };
+  const chaveAtivo = (rota, id, ativo, rotulo) => `<div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" data-ativar-promo="${rota}/${id}" ${ativo ? 'checked' : ''} aria-label="${esc(rotulo)} ativo"></div>`;
+  const acoes = (tipo, id, rotulo) => `<td class="text-end text-nowrap">
+      <button class="btn btn-sm btn-light" data-editar-promo="${tipo}" data-id="${id}" aria-label="Editar ${esc(rotulo)}"><i class="bi bi-pencil"></i></button>
+      <button class="btn btn-sm btn-light text-danger" data-excluir-promo="${tipo}" data-id="${id}" aria-label="Excluir ${esc(rotulo)}"><i class="bi bi-trash3"></i></button></td>`;
+  const ROTAS_PROMO = { campanha: 'campanhas', regra: 'regras-progressivas', kit: 'kits', banner: 'banners' };
+
+  function carregarPromocoes() {
+    api('GET', '/api/admin/campanhas').then(lista => {
+      promo.campanhas = lista;
+      const agora = new Date();
+      $('#tabela-campanhas').html(lista.map(c => `
+        <tr class="${c.ativo ? '' : 'inativo'}">
+          <td><strong>${esc(c.nome)}</strong>${c.selo ? ` <span class="rs-selo rs-selo-campanha d-inline-block">${esc(c.selo)}</span>` : ''}<br><small class="text-secondary">${esc(c.slug)}</small></td>
+          <td class="small">${c.alvo === 'todos' ? 'Toda a loja' : c.alvo === 'categoria' ? esc(c.categoria_nome || '–') : `Banda: ${esc(c.banda)}`}</td>
+          <td>${Number(c.percentual)}%</td>
+          <td class="small">${dataHora(c.inicio)}<br>até ${dataHora(c.fim)}</td>
+          <td>${c.valendo ? '<span class="rs-situacao rs-situacao-aprovado">Valendo agora</span>' : new Date(c.inicio) > agora ? '<span class="rs-situacao rs-situacao-pendente">Agendada</span>' : '<span class="rs-situacao rs-situacao-expirado">Encerrada ou inativa</span>'}</td>
+          <td>${chaveAtivo('campanhas', c.id, c.ativo, c.nome)}</td>
+          ${acoes('campanha', c.id, c.nome)}
+        </tr>`).join('') || '<tr><td colspan="7" class="text-secondary">Nenhuma campanha.</td></tr>');
+    }).catch(err => $('#tabela-campanhas').html(erroTabela(7)(err)));
+
+    api('GET', '/api/admin/regras-progressivas').then(lista => {
+      promo.regras = lista;
+      $('#tabela-regras').html(lista.map(r => `
+        <tr class="${r.ativo ? '' : 'inativo'}">
+          <td><strong>${esc(r.nome)}</strong></td>
+          <td class="small">${r.categoria_nome ? esc(r.categoria_nome) : 'Todos os produtos'}</td>
+          <td>${r.quantidade_minima} unidades</td>
+          <td>${Number(r.percentual)}%</td>
+          <td>${chaveAtivo('regras-progressivas', r.id, r.ativo, r.nome)}</td>
+          ${acoes('regra', r.id, r.nome)}
+        </tr>`).join('') || '<tr><td colspan="6" class="text-secondary">Nenhuma regra.</td></tr>');
+    }).catch(err => $('#tabela-regras').html(erroTabela(6)(err)));
+
+    api('GET', '/api/admin/kits').then(lista => {
+      promo.kits = lista;
+      $('#tabela-kits').html(lista.map(k => {
+        const separados = k.itens.reduce((s, i) => s + Number(i.preco) * i.quantidade, 0);
+        return `
+        <tr class="${k.ativo ? '' : 'inativo'}">
+          <td><strong>${esc(k.nome)}</strong>${k.tipo === 'visual' ? ' <span class="badge text-bg-dark">Compre o visual</span>' : ''}<br><small class="text-secondary">${esc(k.descricao || '')}</small></td>
+          <td class="small">${k.itens.map(i => `${i.quantidade > 1 ? `${i.quantidade}x ` : ''}${esc(i.nome)}${i.ativo ? '' : ' <em>(inativo)</em>'}`).join('<br>')}</td>
+          <td class="text-nowrap">${moeda(k.preco)}<br><small class="text-secondary">separados ${moeda(separados)}</small></td>
+          <td>${chaveAtivo('kits', k.id, k.ativo, k.nome)}</td>
+          ${acoes('kit', k.id, k.nome)}
+        </tr>`;
+      }).join('') || '<tr><td colspan="5" class="text-secondary">Nenhum kit.</td></tr>');
+    }).catch(err => $('#tabela-kits').html(erroTabela(5)(err)));
+
+    // Lista de produtos para montar kits (vem da tabela do painel)
+    if (!promo.produtosLista.length) api('GET', '/api/admin/produtos').then(l => { promo.produtosLista = l.filter(p => p.ativo); });
+  }
+
+  $('[data-painel="promocoes"]').on('change', '[data-ativar-promo]', function () {
+    api('PATCH', `/api/admin/${$(this).data('ativarPromo')}`, { ativo: this.checked })
+      .then(r => { aviso(r.mensagem, 'sucesso'); carregarPromocoes(); }).catch(err => aviso(err.erro, 'erro'));
+  });
+  $('[data-painel="promocoes"]').on('click', '[data-excluir-promo]', function () {
+    if (!confirm('Excluir este cadastro? Pedidos já feitos não mudam.')) return;
+    api('DELETE', `/api/admin/${ROTAS_PROMO[$(this).data('excluirPromo')]}/${$(this).data('id')}`)
+      .then(r => { aviso(r.mensagem, 'sucesso'); carregarPromocoes(); }).catch(err => aviso(err.erro, 'erro'));
+  });
+
+  // Campanha: campos de categoria e banda só aparecem para o alvo escolhido.
+  function alternarAlvo() {
+    const alvo = $('#ca-alvo').val();
+    $('#ca-categoria').closest('div[class^="col"]').prop('hidden', alvo !== 'categoria');
+    $('#ca-banda').closest('div[class^="col"]').prop('hidden', alvo !== 'banda');
+  }
+  $('#ca-alvo').on('change', alternarAlvo);
+
+  // Kit: uma linha por produto (seleção e quantidade) e a soma dos preços normais como referência.
+  function linhaKit(item = {}) {
+    const opcoes = promo.produtosLista.map(p => `<option value="${p.id}" data-preco="${p.preco}"${p.id === item.produto_id ? ' selected' : ''}>${esc(p.nome)} (${moeda(p.preco)})${p.temTamanhos ? ' – com tamanhos' : ''}</option>`).join('');
+    return `<div class="d-flex gap-2 rs-kit-linha">
+      <label class="visually-hidden">Produto</label><select class="form-select form-select-sm" data-kit-produto><option value="">Escolha o produto</option>${opcoes}</select>
+      <label class="visually-hidden">Quantidade</label><input class="form-control form-control-sm" style="width:80px" type="number" min="1" max="10" value="${item.quantidade || 1}" data-kit-qtd>
+      <button type="button" class="btn btn-sm btn-light text-danger" data-kit-remover aria-label="Remover produto do kit"><i class="bi bi-x-lg"></i></button>
+    </div>`;
+  }
+  function somaKit() {
+    const total = $('#kt-itens .rs-kit-linha').toArray().reduce((s, l) => {
+      const preco = Number($(l).find('[data-kit-produto] option:selected').data('preco')) || 0;
+      return s + preco * (Number($(l).find('[data-kit-qtd]').val()) || 0);
+    }, 0);
+    $('#kt-soma').text(total ? `Itens separados pelo preço normal: ${moeda(total)}. O kit precisa custar menos que isso.` : '');
+  }
+  $('#kt-mais').on('click', () => { $('#kt-itens').append(linhaKit()); somaKit(); });
+  $('#kt-itens').on('click', '[data-kit-remover]', function () { $(this).closest('.rs-kit-linha').remove(); somaKit(); })
+    .on('change input', 'select, input', somaKit);
+
+  $('#nova-campanha, #nova-regra, #novo-kit').on('click', function () {
+    abrirPromo({ 'nova-campanha': 'campanha', 'nova-regra': 'regra', 'novo-kit': 'kit' }[this.id], null);
+  });
+  $('[data-painel="promocoes"]').on('click', '[data-editar-promo]', function () {
+    const tipo = $(this).data('editarPromo');
+    const lista = { campanha: promo.campanhas, regra: promo.regras, kit: promo.kits }[tipo];
+    abrirPromo(tipo, lista.find(x => x.id === $(this).data('id')));
+  });
+
+  function abrirPromo(tipo, d) {
+    editandoPromo[tipo] = d ? d.id : null;
+    const $f = $(`#form-modal-${tipo}`);
+    $f[0].reset();
+    limparErros($f);
+    if (tipo === 'campanha') {
+      if (d) {
+        $('#ca-nome').val(d.nome); $('#ca-slug').val(d.slug); $('#ca-descricao').val(d.descricao || ''); $('#ca-alvo').val(d.alvo);
+        $('#ca-categoria').val(d.categoria_id || ''); $('#ca-banda').val(d.banda || ''); $('#ca-percentual').val(Number(d.percentual));
+        $('#ca-inicio').val(paraDatetimeLocal(d.inicio)); $('#ca-fim').val(paraDatetimeLocal(d.fim));
+        $('#ca-selo').val(d.selo || ''); $('#ca-banner').val(d.banner || ''); $('#ca-ativo').prop('checked', !!d.ativo);
+      }
+      alternarAlvo();
+      modalCampanha.show();
+    } else if (tipo === 'regra') {
+      if (d) {
+        $('#rp-nome').val(d.nome); $('#rp-categoria').val(d.categoria_id || ''); $('#rp-quantidade').val(d.quantidade_minima);
+        $('#rp-percentual').val(Number(d.percentual)); $('#rp-ativo').prop('checked', !!d.ativo);
+      }
+      modalRegra.show();
+    } else {
+      $('#kt-itens').html((d ? d.itens : [{}, {}]).map(linhaKit).join(''));
+      if (d) { $('#kt-nome').val(d.nome); $('#kt-preco').val(d.preco); $('#kt-descricao').val(d.descricao || ''); $('#kt-ativo').prop('checked', !!d.ativo); $('#kt-tipo').val(d.tipo || 'kit'); $('#kt-imagem').val(d.imagem || ''); }
+      somaKit();
+      modalKit.show();
+    }
+  }
+
+  // O servidor valida tudo de novo (percentuais, datas, itens e preço do kit).
+  function salvarPromo(tipo, dados, modal) {
+    const $f = $(`#form-modal-${tipo}`);
+    limparErros($f);
+    const rota = ROTAS_PROMO[tipo];
+    const req = editandoPromo[tipo] ? api('PUT', `/api/admin/${rota}/${editandoPromo[tipo]}`, dados) : api('POST', `/api/admin/${rota}`, dados);
+    req.then(r => { aviso(r.mensagem, 'sucesso'); modal.hide(); carregarPromocoes(); })
+      .catch(err => (Object.keys(err.campos).length ? mostrarErros($f, err.campos) : aviso(err.erro, 'erro')));
+  }
+  const iso = v => (v ? new Date(v).toISOString() : '');
+  $('#form-modal-campanha').on('submit', e => {
+    e.preventDefault();
+    salvarPromo('campanha', {
+      nome: $('#ca-nome').val().trim(), slug: $('#ca-slug').val().trim(), descricao: $('#ca-descricao').val().trim(),
+      alvo: $('#ca-alvo').val(), categoriaId: $('#ca-categoria').val(), banda: $('#ca-banda').val().trim(),
+      percentual: $('#ca-percentual').val(), inicio: iso($('#ca-inicio').val()), fim: iso($('#ca-fim').val()),
+      selo: $('#ca-selo').val().trim(), banner: $('#ca-banner').val().trim(), ativo: $('#ca-ativo').is(':checked')
+    }, modalCampanha);
+  });
+  $('#form-modal-regra').on('submit', e => {
+    e.preventDefault();
+    salvarPromo('regra', {
+      nome: $('#rp-nome').val().trim(), categoriaId: $('#rp-categoria').val(), quantidadeMinima: $('#rp-quantidade').val(),
+      percentual: $('#rp-percentual').val(), ativo: $('#rp-ativo').is(':checked')
+    }, modalRegra);
+  });
+  $('#form-modal-kit').on('submit', e => {
+    e.preventDefault();
+    salvarPromo('kit', {
+      nome: $('#kt-nome').val().trim(), preco: $('#kt-preco').val(), descricao: $('#kt-descricao').val().trim(), ativo: $('#kt-ativo').is(':checked'),
+      tipo: $('#kt-tipo').val(), imagem: $('#kt-imagem').val().trim(),
+      itens: $('#kt-itens .rs-kit-linha').toArray().map(l => ({ id: $(l).find('[data-kit-produto]').val(), quantidade: $(l).find('[data-kit-qtd]').val() }))
+    }, modalKit);
+  });
+
+  // ------------------------------------------------------------------ Banners
+  // Mesmo fluxo das promoções (rotas genéricas no servidor): listar, editar, ativar e excluir.
+  const modalBanner = new bootstrap.Modal('#modal-banner');
+  let banners = [];
+  const DECORACOES = { nenhuma: '–', disco: 'Disco girando', oferta: 'Maior oferta', campanha: 'Contagem da campanha' };
+  function carregarBanners() {
+    api('GET', '/api/admin/campanhas').then(lista => {
+      $('#bn-campanha').html('<option value="">Nenhuma</option>' + lista.map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join(''));
+    });
+    api('GET', '/api/admin/banners').then(lista => {
+      banners = lista;
+      $('#tabela-banners').html(lista.map(b => `
+        <tr class="${b.ativo ? '' : 'inativo'}">
+          <td>${b.ordem}</td>
+          <td><div class="d-flex align-items-center gap-2"><img src="${esc(b.imagem)}" alt="" width="72" height="40" style="object-fit:cover;border-radius:6px">
+            <div><strong>${esc(b.titulo.replace(/\*\*/g, ''))}</strong><br><small class="text-secondary">${esc(b.kicker || '')}${b.campanha_nome ? ` · campanha ${esc(b.campanha_nome)}` : ''}</small></div></div></td>
+          <td class="small">${DECORACOES[b.decoracao]}</td>
+          <td class="small">${!b.inicio && !b.fim ? 'Sempre' : `${b.inicio ? dataHora(b.inicio) : '…'}<br>até ${b.fim ? dataHora(b.fim) : '…'}`}</td>
+          <td>${b.no_ar ? '<span class="rs-situacao rs-situacao-aprovado">No ar</span>' : '<span class="rs-situacao rs-situacao-pendente">Fora do ar</span>'}</td>
+          <td>${chaveAtivo('banners', b.id, b.ativo, b.titulo)}</td>
+          ${acoes('banner', b.id, b.titulo)}
+        </tr>`).join('') || '<tr><td colspan="7" class="text-secondary">Nenhum banner: a página inicial mostra o banner padrão.</td></tr>');
+    }).catch(err => $('#tabela-banners').html(erroTabela(7)(err)));
+  }
+  $('[data-painel="banners"]').on('change', '[data-ativar-promo]', function () {
+    api('PATCH', `/api/admin/${$(this).data('ativarPromo')}`, { ativo: this.checked })
+      .then(r => { aviso(r.mensagem, 'sucesso'); carregarBanners(); }).catch(err => aviso(err.erro, 'erro'));
+  });
+  $('[data-painel="banners"]').on('click', '[data-excluir-promo]', function () {
+    if (!confirm('Excluir este banner?')) return;
+    api('DELETE', `/api/admin/banners/${$(this).data('id')}`).then(r => { aviso(r.mensagem, 'sucesso'); carregarBanners(); }).catch(err => aviso(err.erro, 'erro'));
+  });
+  function abrirBanner(b) {
+    editandoPromo.banner = b ? b.id : null;
+    const $f = $('#form-modal-banner');
+    $f[0].reset();
+    limparErros($f);
+    if (b) {
+      $('#bn-kicker').val(b.kicker || ''); $('#bn-titulo').val(b.titulo); $('#bn-subtitulo').val(b.subtitulo || '');
+      $('#bn-imagem').val(b.imagem); $('#bn-imagem-alt').val(b.imagem_alt || '');
+      $('#bn-cta-texto').val(b.cta_texto || ''); $('#bn-cta-link').val(b.cta_link || ''); $('#bn-cta2-texto').val(b.cta2_texto || ''); $('#bn-cta2-link').val(b.cta2_link || '');
+      $('#bn-decoracao').val(b.decoracao); $('#bn-campanha').val(b.campanha_id || ''); $('#bn-ordem').val(b.ordem);
+      $('#bn-inicio').val(paraDatetimeLocal(b.inicio)); $('#bn-fim').val(paraDatetimeLocal(b.fim)); $('#bn-ativo').prop('checked', !!b.ativo);
+    } else {
+      $('#bn-ordem').val(banners.length);
+    }
+    modalBanner.show();
+  }
+  $('#novo-banner').on('click', () => abrirBanner(null));
+  $('[data-painel="banners"]').on('click', '[data-editar-promo]', function () { abrirBanner(banners.find(b => b.id === $(this).data('id'))); });
+  $('#form-modal-banner').on('submit', e => {
+    e.preventDefault();
+    const $f = $('#form-modal-banner');
+    limparErros($f);
+    const iso2 = v => (v ? new Date(v).toISOString() : '');
+    const dados = {
+      kicker: $('#bn-kicker').val().trim(), titulo: $('#bn-titulo').val().trim(), subtitulo: $('#bn-subtitulo').val().trim(),
+      imagem: $('#bn-imagem').val().trim(), imagemAlt: $('#bn-imagem-alt').val().trim(),
+      ctaTexto: $('#bn-cta-texto').val().trim(), ctaLink: $('#bn-cta-link').val().trim(),
+      cta2Texto: $('#bn-cta2-texto').val().trim(), cta2Link: $('#bn-cta2-link').val().trim(),
+      decoracao: $('#bn-decoracao').val(), campanhaId: $('#bn-campanha').val(), ordem: $('#bn-ordem').val(),
+      inicio: iso2($('#bn-inicio').val()), fim: iso2($('#bn-fim').val()), ativo: $('#bn-ativo').is(':checked')
+    };
+    const req = editandoPromo.banner ? api('PUT', `/api/admin/banners/${editandoPromo.banner}`, dados) : api('POST', '/api/admin/banners', dados);
+    req.then(r => { aviso(r.mensagem, 'sucesso'); modalBanner.hide(); carregarBanners(); })
+      .catch(err => (Object.keys(err.campos).length ? mostrarErros($f, err.campos) : aviso(err.erro, 'erro')));
+  });
+
+  // ------------------------------------------------------------------ Anúncios
+  let anuncios = [];
+  const modalAnuncio = new bootstrap.Modal('#modal-anuncio');
+  let anuncioEditando = null;
+  // Mesma conversão da barra do site: texto escapado e **trecho** em negrito.
+  const previaAnuncio = a => `<i class="bi bi-${esc(a.icone)}" aria-hidden="true"></i> ${esc(a.texto).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}`;
+  const periodo = a => (!a.inicio && !a.fim ? 'Sempre' : `${a.inicio ? dataHora(a.inicio) : '…'}<br>até ${a.fim ? dataHora(a.fim) : '…'}`);
+
+  function carregarAnuncios() {
+    api('GET', '/api/admin/anuncios').then(lista => {
+      anuncios = lista;
+      $('#tabela-anuncios').html(lista.map(a => `
+        <tr class="${a.ativo ? '' : 'inativo'}">
+          <td>${a.ordem}</td>
+          <td><span class="rs-aviso d-inline-block rounded-3 px-3 py-1">${previaAnuncio(a)}</span></td>
+          <td class="small">${a.link ? esc(a.link) : '<span class="text-secondary">–</span>'}</td>
+          <td class="small">${periodo(a)}</td>
+          <td><div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" data-ativar-anuncio="${a.id}" ${a.ativo ? 'checked' : ''} aria-label="Anúncio ${a.id} ativo"></div></td>
+          <td class="text-end text-nowrap">
+            <button class="btn btn-sm btn-light" data-editar-anuncio="${a.id}" aria-label="Editar anúncio ${a.id}"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-sm btn-light text-danger" data-excluir-anuncio="${a.id}" aria-label="Excluir anúncio ${a.id}"><i class="bi bi-trash3"></i></button>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="6" class="text-secondary">Nenhum anúncio cadastrado. A barra do topo fica oculta.</td></tr>');
+    }).catch(err => $('#tabela-anuncios').html(erroTabela(6)(err)));
+  }
+
+  function atualizarPrevia() { $('#a-previa').html(previaAnuncio({ texto: $('#a-texto').val(), icone: $('#a-icone').val() })); }
+  $('#a-texto, #a-icone').on('input change', atualizarPrevia);
+
+  function abrirAnuncio(a) {
+    anuncioEditando = a ? a.id : null;
+    const $f = $('#form-anuncio');
+    $f[0].reset();
+    limparErros($f);
+    $('#titulo-modal-anuncio').text(a ? 'Editar anúncio' : 'Novo anúncio');
+    if (a) {
+      $('#a-texto').val(a.texto); $('#a-link').val(a.link || ''); $('#a-icone').val(a.icone); $('#a-ordem').val(a.ordem);
+      $('#a-inicio').val(paraDatetimeLocal(a.inicio)); $('#a-fim').val(paraDatetimeLocal(a.fim)); $('#a-ativo').prop('checked', !!a.ativo);
+    } else {
+      $('#a-ordem').val(anuncios.length + 1);
+    }
+    atualizarPrevia();
+    modalAnuncio.show();
+  }
+  $('#novo-anuncio').on('click', () => abrirAnuncio(null));
+  $('#tabela-anuncios').on('click', '[data-editar-anuncio]', function () { abrirAnuncio(anuncios.find(a => a.id === $(this).data('editarAnuncio'))); });
+  $('#tabela-anuncios').on('change', '[data-ativar-anuncio]', function () {
+    api('PATCH', `/api/admin/anuncios/${$(this).data('ativarAnuncio')}`, { ativo: this.checked })
+      .then(r => { aviso(r.mensagem, 'sucesso'); carregarAnuncios(); }).catch(err => aviso(err.erro, 'erro'));
+  });
+  $('#tabela-anuncios').on('click', '[data-excluir-anuncio]', function () {
+    if (!confirm('Excluir este anúncio?')) return;
+    api('DELETE', `/api/admin/anuncios/${$(this).data('excluirAnuncio')}`)
+      .then(r => { aviso(r.mensagem, 'sucesso'); carregarAnuncios(); }).catch(err => aviso(err.erro, 'erro'));
+  });
+
+  $('#form-anuncio').on('submit', function (e) {
+    e.preventDefault();
+    const $f = $(this);
+    limparErros($f);
+    const local = v => (v ? new Date(v).toISOString() : '');
+    const d = {
+      texto: $('#a-texto').val().trim(), link: $('#a-link').val().trim(), icone: $('#a-icone').val(),
+      ordem: $('#a-ordem').val(), inicio: local($('#a-inicio').val()), fim: local($('#a-fim').val()), ativo: $('#a-ativo').is(':checked')
+    };
+    // validação no navegador (o servidor valida de novo, inclusive o link)
+    const erros = {};
+    if (d.texto.length < 5) erros.texto = 'Escreva o texto do anúncio.';
+    if (d.inicio && d.fim && new Date(d.fim) <= new Date(d.inicio)) erros.fim = 'O fim deve ser depois do início.';
+    if (Object.keys(erros).length) return mostrarErros($f, erros);
+    const req = anuncioEditando ? api('PUT', `/api/admin/anuncios/${anuncioEditando}`, d) : api('POST', '/api/admin/anuncios', d);
+    req.then(r => { aviso(r.mensagem, 'sucesso'); modalAnuncio.hide(); carregarAnuncios(); })
+      .catch(err => (Object.keys(err.campos).length ? mostrarErros($f, err.campos) : aviso(err.erro, 'erro')));
+  });
+
+  // ------------------------------------------------------------------ Avise-me
+  function situacaoAviso(a) {
+    if (a.notificado_em) return `<span class="rs-situacao rs-situacao-aprovado">Avisado em ${data(a.notificado_em)}</span>`;
+    return a.estoque_atual > 0
+      ? `<span class="rs-situacao rs-situacao-pendente">Pode avisar (${a.estoque_atual} em estoque)</span>`
+      : '<span class="rs-situacao rs-situacao-expirado">Aguardando estoque</span>';
+  }
+  function carregarAviseMe() {
+    api('GET', '/api/admin/avise-me').then(lista => {
+      const prontos = lista.filter(a => !a.notificado_em && a.estoque_atual > 0).length;
+      $('#badge-avise').text(prontos).prop('hidden', !prontos);
+      $('#tabela-avise').html(lista.map(a => `
+        <tr class="${a.notificado_em ? 'inativo' : ''}">
+          <td><div class="d-flex align-items-center gap-2"><img src="${esc(a.imagem)}" alt="" width="40" height="40"><a href="produto.html?slug=${encodeURIComponent(a.slug)}" target="_blank">${esc(a.nome)}</a></div></td>
+          <td>${a.tamanho ? esc(a.tamanho) : '–'}</td>
+          <td class="small"><a href="mailto:${esc(a.email)}">${esc(a.email)}</a></td>
+          <td class="small">${dataHora(a.criado_em)}</td>
+          <td>${situacaoAviso(a)}</td>
+          <td class="text-end text-nowrap">
+            <button class="btn btn-sm btn-light" data-avisado="${a.id}" data-valor="${a.notificado_em ? 0 : 1}" aria-label="${a.notificado_em ? 'Voltar para pendente' : 'Marcar como avisado'}: ${esc(a.email)}"><i class="bi ${a.notificado_em ? 'bi-arrow-counterclockwise' : 'bi-envelope-check'}"></i></button>
+            <button class="btn btn-sm btn-light text-danger" data-excluir-aviso="${a.id}" aria-label="Excluir pedido de ${esc(a.email)}"><i class="bi bi-trash3"></i></button>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="6" class="text-secondary">Nenhum pedido de aviso.</td></tr>');
+    }).catch(err => $('#tabela-avise').html(erroTabela(6)(err)));
+  }
+  $('#tabela-avise').on('click', '[data-avisado]', function () {
+    api('PATCH', `/api/admin/avise-me/${$(this).data('avisado')}`, { notificado: Number($(this).data('valor')) === 1 })
+      .then(r => { aviso(r.mensagem, 'sucesso'); carregarAviseMe(); }).catch(err => aviso(err.erro, 'erro'));
+  });
+  $('#tabela-avise').on('click', '[data-excluir-aviso]', function () {
+    if (!confirm('Excluir este pedido de aviso?')) return;
+    api('DELETE', `/api/admin/avise-me/${$(this).data('excluirAviso')}`)
+      .then(r => { aviso(r.mensagem, 'sucesso'); carregarAviseMe(); }).catch(err => aviso(err.erro, 'erro'));
   });
 
   // ------------------------------------------------------------------ Pedidos
@@ -232,10 +1004,11 @@ $(function () {
           <td class="small">${dataHora(p.criado_em)}</td>
           <td class="small">${p.itens.reduce((s, i) => s + i.quantidade, 0)} item(ns)</td>
           <td class="text-nowrap fw-semibold">${moeda(p.total)}</td>
-          <td><label class="visually-hidden" for="st-${p.id}">Status do pedido ${num(p.id)}</label>
+          <td>${p.status === 'cancelado' ? statusBadge('cancelado') : `<label class="visually-hidden" for="st-${p.id}">Status do pedido ${num(p.id)}</label>
             <select class="form-select form-select-sm" id="st-${p.id}" data-status="${p.id}" style="min-width:150px">
               ${STATUS.map(([v, n]) => `<option value="${v}" ${v === p.status ? 'selected' : ''}>${n}</option>`).join('')}
-            </select></td>
+            </select>`}
+            <span class="rs-situacao rs-situacao-${esc(p.situacao_pagamento)} mt-1">${SITUACOES[p.situacao_pagamento] || ''}</span></td>
           <td class="text-end"><button class="btn btn-sm btn-light" data-ver-pedido="${p.id}" aria-label="Ver detalhes do pedido ${num(p.id)}"><i class="bi bi-eye"></i></button></td>
         </tr>`).join('') || '<tr><td colspan="7" class="text-secondary">Nenhum pedido encontrado.</td></tr>');
     }).catch(err => $('#tabela-pedidos').html(erroTabela(7)(err)));
@@ -263,12 +1036,19 @@ $(function () {
         <tbody>${p.itens.map(i => `<tr><td>${esc(i.nome_produto)}</td><td>${esc(i.tamanho || '–')}</td><td>${i.quantidade}</td><td class="text-end">${moeda(i.preco_unitario)}</td><td class="text-end">${moeda(i.preco_unitario * i.quantidade)}</td></tr>`).join('')}</tbody>
         <tfoot>
           <tr><td colspan="4" class="text-end">Subtotal</td><td class="text-end">${moeda(p.subtotal)}</td></tr>
+          ${Number(p.desconto_promocoes) > 0 ? `<tr><td colspan="4" class="text-end">Promoções${p.promocoes ? ` (${esc(p.promocoes)})` : ''}</td><td class="text-end text-success">- ${moeda(p.desconto_promocoes)}</td></tr>` : ''}
           ${Number(p.desconto) > 0 ? `<tr><td colspan="4" class="text-end">Desconto (cupom ${esc(p.cupom)})</td><td class="text-end text-success">- ${moeda(p.desconto)}</td></tr>` : ''}
+          ${Number(p.desconto_pagamento) > 0 ? `<tr><td colspan="4" class="text-end">Desconto Pix</td><td class="text-end text-success">- ${moeda(p.desconto_pagamento)}</td></tr>` : ''}
           <tr><td colspan="4" class="text-end">Frete</td><td class="text-end">${p.frete ? moeda(p.frete) : 'Grátis'}</td></tr>
+          ${Number(p.juros) > 0 ? `<tr><td colspan="4" class="text-end">Juros (${p.parcelas}x)</td><td class="text-end">${moeda(p.juros)}</td></tr>` : ''}
           <tr><th colspan="4" class="text-end">Total</th><th class="text-end">${moeda(p.total)}</th></tr>
         </tfoot>
       </table>
-      <p class="small text-secondary mb-0">Pagamento: ${PAGAMENTOS[p.forma_pagamento]} · Realizado em ${dataHora(p.criado_em)} · Status: ${NOME_STATUS[p.status]}</p>`);
+      <h3 class="h6 mt-3">Linha do tempo</h3>
+      ${RS.linhaDoTempoPedido(p)}
+      <p class="small text-secondary mb-0">Pagamento: ${PAGAMENTOS[p.forma_pagamento]}${p.cartao_final ? ` (${esc(p.cartao_bandeira || '')} final ${esc(p.cartao_final)}, ${p.parcelas}x)` : ''}
+        · ${SITUACOES[p.situacao_pagamento] || ''}${p.pagamento_expira_em && p.situacao_pagamento === 'pendente' ? ` até ${dataHora(p.pagamento_expira_em)}` : ''}
+        · Realizado em ${dataHora(p.criado_em)} · Status: ${NOME_STATUS[p.status]}${p.cpf ? ` · CPF ${esc(p.cpf)}` : ''}</p>`);
     modalPedido.show();
   });
 
@@ -350,18 +1130,12 @@ $(function () {
       Object.entries(c).forEach(([k, v]) => $(`#form-config [name="${k}"]`).val(v));
     });
   }
-  // Restaurar só existe no modo sem servidor (dados no navegador)
-  RS.modoServidor().then(servidor => { if (servidor) $('#cartao-restaurar').remove(); });
-  $('#restaurar-dados').on('click', () => {
-    if (!confirm('Restaurar todos os dados de demonstração? Pedidos, clientes e produtos criados serão apagados.')) return;
-    RS.carrinho.limpar();
-    api('POST', '/api/admin/restaurar').then(r => { aviso(r.mensagem, 'sucesso'); setTimeout(() => location.reload(), 800); }).catch(err => aviso(err.erro, 'erro'));
-  });
-
   $('#form-config').on('submit', function (e) {
     e.preventDefault();
     const dados = {};
     $(this).serializeArray().forEach(({ name, value }) => { dados[name] = value.trim(); });
-    api('PUT', '/api/admin/configuracoes', dados).then(r => aviso(r.mensagem, 'sucesso')).catch(err => aviso(err.erro, 'erro'));
+    limparErros($(this));
+    api('PUT', '/api/admin/configuracoes', dados).then(r => aviso(r.mensagem, 'sucesso'))
+      .catch(err => (Object.keys(err.campos).length ? mostrarErros($(this), err.campos) : aviso(err.erro, 'erro')));
   });
 });

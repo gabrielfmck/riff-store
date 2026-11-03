@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="52" viewBox="0 0 168 52" role="img" aria-labelledby="t">
+  <title id="t">Selo fictício Riff Store: dados protegidos</title>
+  <rect x="1" y="1" width="166" height="50" rx="10" fill="#0d0d0d" stroke="#f5b301" stroke-width="2"/>
+  <rect x="15" y="22" width="22" height="18" rx="3" fill="#f5b301"/>
+  <path d="M19.5 22v-4.5a6.5 6.5 0 0 1 13 0V22" fill="none" stroke="#f5b301" stroke-width="3"/>
+  <circle cx="26" cy="30" r="2.6" fill="#0d0d0d"/>
+  <rect x="25" y="31" width="2" height="5" rx="1" fill="#0d0d0d"/>
+  <text x="48" y="23" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700">Dados protegidos</text>
+  <text x="48" y="39" fill="#bdbdbd" font-family="Inter, Arial, sans-serif" font-size="10">Cartão não é guardado</text>
+</svg>

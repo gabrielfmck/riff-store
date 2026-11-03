@@ -44,9 +44,15 @@
       <div class="row g-4 g-lg-5">
         <!-- Galeria -->
         <div class="col-lg-6">
-          <div class="rs-galeria-principal" id="galeria-principal" title="Clique para ampliar">
+          <!-- Passe o mouse para ampliar; clique, toque ou use o botão para abrir em tela cheia.
+               No celular, deslize para os lados para trocar de foto. -->
+          <div class="rs-galeria-principal" id="galeria-principal">
             <div class="rs-selos" id="produto-selos"></div>
-            <img id="imagem-principal" src="img/site/sem-imagem.svg" alt="">
+            <img id="imagem-principal" src="img/site/sem-imagem.svg" alt="" width="800" height="800">
+            <button type="button" class="rs-galeria-seta anterior" data-galeria="-1" aria-label="Foto anterior" hidden><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+            <button type="button" class="rs-galeria-seta proxima" data-galeria="1" aria-label="Próxima foto" hidden><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="rs-galeria-ampliar" id="btn-ampliar" aria-label="Ampliar foto em tela cheia"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i></button>
+            <span class="rs-galeria-contador" id="galeria-contador" aria-live="polite"></span>
           </div>
           <div class="rs-miniaturas" id="miniaturas" aria-label="Outras imagens do produto"></div>
         </div>
@@ -62,10 +68,11 @@
             <span class="rs-produto-preco-antigo" id="produto-preco-antigo"></span>
             <span class="rs-desconto" id="produto-desconto" hidden></span>
           </div>
-          <p class="text-secondary small mb-3" id="produto-parcelas"></p>
+          <p class="text-secondary small mb-2" id="produto-parcelas"></p>
+          <p class="rs-vendidos small mb-3" id="produto-vendidos" hidden></p>
 
           <div class="rs-oferta-box mb-4" id="produto-oferta" hidden>
-            <div><strong class="d-block text-rs"><i class="bi bi-alarm"></i> Oferta por tempo limitado</strong><span class="small text-secondary">Depois disso o preço volta ao normal.</span></div>
+            <div><strong class="d-block text-rs" id="oferta-titulo"><i class="bi bi-alarm"></i> Oferta por tempo limitado</strong><span class="small text-secondary">Depois disso o preço volta ao normal.</span></div>
             <div id="produto-contagem" class="ms-auto"></div>
           </div>
 
@@ -73,12 +80,8 @@
           <form id="form-compra" novalidate>
             <fieldset class="mb-4" id="bloco-tamanhos" hidden>
               <legend class="rs-rotulo d-flex justify-content-between w-100">Tamanho <a href="contato.html#faq-tamanhos" class="fw-normal text-decoration-underline small text-secondary" style="letter-spacing:0;text-transform:none">Tabela de medidas</a></legend>
-              <div class="rs-tamanhos" role="radiogroup" id="tamanhos">
-                <input type="radio" class="btn-check" name="tamanho" id="tam-p" value="P"><label for="tam-p">P</label>
-                <input type="radio" class="btn-check" name="tamanho" id="tam-m" value="M"><label for="tam-m">M</label>
-                <input type="radio" class="btn-check" name="tamanho" id="tam-g" value="G"><label for="tam-g">G</label>
-                <input type="radio" class="btn-check" name="tamanho" id="tam-gg" value="GG"><label for="tam-gg">GG</label>
-              </div>
+              <!-- Os tamanhos vêm do estoque de cada variação; os esgotados aparecem riscados. -->
+              <div class="rs-tamanhos" id="tamanhos"></div>
               <div class="invalid-feedback" id="erro-tamanho">Escolha um tamanho para continuar.</div>
             </fieldset>
 
@@ -94,9 +97,23 @@
               <button type="submit" class="btn btn-rs btn-lg flex-grow-1" id="btn-adicionar" style="height:48px;padding-block:0">
                 <i class="bi bi-bag-plus me-2"></i>Adicionar ao carrinho
               </button>
+              <span id="area-favorito"></span>
             </div>
           </form>
-          <p class="small mb-4" id="produto-estoque"></p>
+          <p class="small mb-3" id="produto-estoque"></p>
+          <!-- Avise-me: aparece quando o produto ou algum tamanho está esgotado -->
+          <div id="area-avise-me" class="mb-4"></div>
+
+          <!-- Frete e prazo calculados no servidor pela UF do CEP -->
+          <form class="rs-frete-produto mb-4" id="form-frete" novalidate>
+            <label for="cep-produto" class="rs-rotulo">Calcule o frete e o prazo</label>
+            <div class="input-group">
+              <input type="text" class="form-control" id="cep-produto" placeholder="00000-000" inputmode="numeric" autocomplete="postal-code" data-mascara="cep" aria-describedby="cep-produto-erro frete-resultado">
+              <button class="btn btn-rs-sec" type="submit">Calcular</button>
+            </div>
+            <div class="invalid-feedback d-block" id="cep-produto-erro" hidden></div>
+            <div class="small mt-2" id="frete-resultado" aria-live="polite"></div>
+          </form>
 
           <ul class="rs-info-lista border-top pt-4">
             <li><i class="bi bi-truck"></i>Frete grátis em compras acima de R$ 299</li>
@@ -136,34 +153,84 @@
                   <div class="rs-nota-grande" id="nota-media">–</div>
                   <div id="nota-estrelas" class="fs-5"></div>
                   <p class="small text-secondary mt-1 mb-3" id="nota-total"></p>
-                  <div id="nota-barras" class="text-start small"></div>
+                  <div id="nota-barras" class="text-start small" role="group" aria-label="Filtrar avaliações por nota"></div>
                 </div>
                 <div class="mt-4" id="area-avaliar"></div>
               </div>
-              <div class="col-lg-8" id="lista-avaliacoes"></div>
+              <div class="col-lg-8">
+                <p class="small text-secondary mb-0" id="filtro-ativo" aria-live="polite"></p>
+                <div id="lista-avaliacoes"></div>
+              </div>
             </div>
           </div>
         </div>
       </section>
     </article>
 
+    <!-- Kits com preço próprio que incluem este produto (preços calculados no servidor) -->
+    <section class="mt-5 pt-4" id="secao-kits" hidden aria-labelledby="titulo-kits">
+      <div class="rs-secao-titulo"><div><span class="rs-kicker">Leve o conjunto</span><h2 id="titulo-kits">Kits com desconto</h2></div></div>
+      <div class="row g-3" id="kits-produto"></div>
+    </section>
+
+    <!-- Compre junto: produto atual e complementos; o total vem do servidor -->
+    <section class="mt-5 pt-4" id="secao-compre-junto" hidden aria-labelledby="titulo-compre-junto">
+      <div class="rs-secao-titulo"><div><span class="rs-kicker">Combina com este produto</span><h2 id="titulo-compre-junto">Compre junto</h2></div></div>
+      <div class="rs-compre-junto rs-painel">
+        <div class="rs-cj-itens" id="cj-itens"></div>
+        <div class="rs-cj-total">
+          <p class="small text-secondary mb-1" id="cj-qtd"></p>
+          <p class="mb-1"><span class="small">Total:</span> <strong class="fs-4" id="cj-total">–</strong></p>
+          <p class="small mb-3" id="cj-pix"></p>
+          <button type="button" class="btn btn-rs w-100" id="cj-adicionar"><i class="bi bi-bag-plus me-2" aria-hidden="true"></i>Adicionar selecionados</button>
+        </div>
+      </div>
+    </section>
+
     <!-- Relacionados -->
     <section class="mt-5 pt-4" id="secao-relacionados" hidden aria-labelledby="titulo-relacionados">
       <div class="rs-secao-titulo"><div><span class="rs-kicker">Combina com</span><h2 id="titulo-relacionados">Você também pode gostar</h2></div></div>
       <div class="row g-3 g-lg-4 row-cols-2 row-cols-lg-4" id="relacionados"></div>
     </section>
+
+    <!-- Vistos recentemente: lista guardada só neste navegador -->
+    <section class="mt-5 pt-4" id="secao-vistos" hidden aria-labelledby="titulo-vistos">
+      <div class="rs-secao-titulo"><div><span class="rs-kicker">Seu histórico</span><h2 id="titulo-vistos">Vistos recentemente</h2></div></div>
+      <div class="row g-3 g-lg-4 row-cols-2 row-cols-lg-4" id="vistos"></div>
+    </section>
   </main>
+
+  <!-- Barra de compra fixa no celular: aparece quando o botão principal sai da tela -->
+  <div class="rs-barra-compra" id="barra-compra" hidden>
+    <img id="barra-compra-img" src="img/site/sem-imagem.svg" alt="" width="48" height="48">
+    <div class="flex-grow-1 small lh-sm"><span class="d-block text-truncate" id="barra-compra-nome"></span><strong id="barra-compra-preco"></strong></div>
+    <button type="button" class="btn btn-rs" id="barra-compra-btn"><i class="bi bi-bag-plus me-1" aria-hidden="true"></i>Comprar</button>
+  </div>
+
+  <!-- Galeria em tela cheia (lightbox): setas, teclado e deslize -->
+  <div class="modal fade rs-lightbox" id="lightbox" tabindex="-1" aria-labelledby="lightbox-titulo" aria-hidden="true">
+    <div class="modal-dialog modal-fullscreen">
+      <div class="modal-content">
+        <div class="modal-header border-0">
+          <h2 class="modal-title h6" id="lightbox-titulo"></h2>
+          <span class="ms-auto me-3 small" id="lightbox-contador" aria-live="polite"></span>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar galeria"></button>
+        </div>
+        <div class="modal-body">
+          <button type="button" class="rs-galeria-seta anterior" data-lightbox="-1" aria-label="Foto anterior"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+          <img id="lightbox-img" src="img/site/sem-imagem.svg" alt="">
+          <button type="button" class="rs-galeria-seta proxima" data-lightbox="1" aria-label="Próxima foto"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- O rodapé é compartilhado e recebe os contatos e redes sociais das configurações. -->
   <footer id="rodape"></footer>
 
-  <!-- Dependências primeiro, dados/API depois, app.js antes do controlador específico da página. -->
+  <!-- Bibliotecas primeiro e app.js antes do controlador específico da página. -->
   <script src="vendor/jquery/jquery.min.js"></script>
   <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-  <script src="js/compartilhado/config.js"></script>
-  <script src="js/compartilhado/fotos.js"></script>
-  <script src="js/demo/dados.js"></script>
-  <script src="js/demo/api-local.js"></script>
   <script src="js/compartilhado/app.js"></script>
   <script src="js/paginas/produto.js"></script>
 </body>

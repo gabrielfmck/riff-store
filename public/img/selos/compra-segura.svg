@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="52" viewBox="0 0 168 52" role="img" aria-labelledby="t">
+  <title id="t">Selo fictício Riff Store: compra segura</title>
+  <rect x="1" y="1" width="166" height="50" rx="10" fill="#0d0d0d" stroke="#2fbf71" stroke-width="2"/>
+  <path d="M26 10l12 5v9c0 8.5-5.2 14.6-12 17-6.8-2.4-12-8.5-12-17v-9z" fill="#2fbf71"/>
+  <path d="M20.5 25.5l4 4 7.5-8" fill="none" stroke="#0d0d0d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="48" y="23" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700">Compra segura</text>
+  <text x="48" y="39" fill="#bdbdbd" font-family="Inter, Arial, sans-serif" font-size="10">Selo Riff Store</text>
+</svg>

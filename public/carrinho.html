@@ -54,14 +54,32 @@
           <a href="produtos.html" class="btn btn-link text-secondary px-0"><i class="bi bi-arrow-left me-1"></i> Continuar comprando</a>
           <button type="button" class="btn btn-link text-secondary px-0" id="esvaziar"><i class="bi bi-trash3 me-1"></i> Esvaziar carrinho</button>
         </div>
+        <!-- Avisos de preço e estoque que mudaram desde que o item foi adicionado -->
+        <div class="alert alert-warning small mt-3" id="avisos-carrinho" role="status" hidden></div>
+        <!-- Sugestões com preço próximo do que falta para o frete grátis -->
+        <section class="mt-4" id="sugestoes" hidden aria-labelledby="titulo-sugestoes">
+          <h2 class="h4 mb-3" id="titulo-sugestoes">Complete e ganhe frete grátis</h2>
+          <div class="row row-cols-2 row-cols-md-4 g-3" id="lista-sugestoes"></div>
+        </section>
       </div>
 
       <div class="col-lg-4">
         <aside class="rs-resumo" aria-labelledby="titulo-resumo">
           <h2 id="titulo-resumo">Resumo do pedido</h2>
           <div class="rs-resumo-linha"><span>Subtotal (<span id="qtd-itens">0</span> itens)</span><strong id="subtotal">R$ 0,00</strong></div>
+          <!-- Kits e desconto progressivo calculados pelo servidor -->
+          <div id="linhas-promocoes"></div>
           <div class="rs-resumo-linha rs-resumo-desconto" id="linha-desconto" hidden><span>Desconto (<span id="desconto-cupom"></span>)</span><strong id="desconto"></strong></div>
-          <div class="rs-resumo-linha"><span>Frete</span><strong id="frete">–</strong></div>
+          <div class="rs-resumo-linha"><span>Frete <span class="small text-secondary" id="frete-destino"></span></span><strong id="frete">–</strong></div>
+          <form class="rs-cep mb-3" id="form-cep" novalidate>
+            <label for="cep-carrinho" class="form-label small fw-semibold mb-1">Calcular frete e prazo</label>
+            <div class="input-group input-group-sm">
+              <input type="text" class="form-control" id="cep-carrinho" placeholder="00000-000" inputmode="numeric" autocomplete="postal-code" data-mascara="cep" aria-describedby="cep-erro prazo-entrega">
+              <button class="btn btn-rs-sec" type="submit">Calcular</button>
+            </div>
+            <div class="invalid-feedback d-block small" id="cep-erro" hidden></div>
+            <p class="small text-secondary mt-1 mb-0" id="prazo-entrega" aria-live="polite"></p>
+          </form>
   <!-- Labels associados aos IDs e feedbacks permitem identificar e corrigir cada campo. -->
           <form class="rs-cupom" id="form-cupom" novalidate>
             <label for="cupom-codigo" class="form-label small fw-semibold mb-1">Cupom de desconto</label>
@@ -72,15 +90,17 @@
             <div class="invalid-feedback d-block small" id="cupom-erro" hidden></div>
           </form>
           <div class="rs-cupom-aplicado" id="cupom-aplicado" hidden>
-            <span><i class="bi bi-ticket-perforated me-1"></i>Cupom <strong id="cupom-aplicado-codigo"></strong> aplicado</span>
+            <span><i class="bi bi-ticket-perforated me-1"></i>Cupom <strong id="cupom-aplicado-codigo"></strong> aplicado<br><small class="text-secondary" id="cupom-aplicado-descricao"></small></span>
             <button type="button" class="btn btn-link btn-sm p-0" id="cupom-remover">Remover</button>
           </div>
-          <p class="small text-secondary mt-1 mb-0" id="cupom-msg">Cadastre seu e-mail na newsletter, no rodapé, para ganhar o cupom ROCK10 (10% off).</p>
+          <p class="small text-secondary mt-1 mb-0" id="cupom-msg">Cadastre seu e-mail na newsletter, no rodapé, para ganhar o cupom ROCK10 (10% off na primeira compra).</p>
+          <p class="rs-dica-progressivo small" id="dica-progressivo" aria-live="polite"></p>
           <div class="my-3">
             <p class="small mb-2" id="frete-msg"></p>
             <div class="rs-frete-barra" role="progressbar" aria-label="Progresso para o frete grátis" aria-valuemin="0" aria-valuemax="100" id="frete-progresso"><div></div></div>
           </div>
           <div class="rs-resumo-linha rs-resumo-total"><span>Total</span><span id="total">R$ 0,00</span></div>
+          <p class="small text-end mb-1" id="total-pix"></p>
           <p class="small text-secondary text-end mb-4" id="parcelas"></p>
           <div class="d-grid gap-2">
             <a href="checkout.html" class="btn btn-rs btn-lg">Finalizar pedido <i class="bi bi-arrow-right ms-1"></i></a>
@@ -95,13 +115,9 @@
   <!-- O rodapé é compartilhado e recebe os contatos e redes sociais das configurações. -->
   <footer id="rodape"></footer>
 
-  <!-- Dependências primeiro, dados/API depois, app.js antes do controlador específico da página. -->
+  <!-- Bibliotecas primeiro e app.js antes do controlador específico da página. -->
   <script src="vendor/jquery/jquery.min.js"></script>
   <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-  <script src="js/compartilhado/config.js"></script>
-  <script src="js/compartilhado/fotos.js"></script>
-  <script src="js/demo/dados.js"></script>
-  <script src="js/demo/api-local.js"></script>
   <script src="js/compartilhado/app.js"></script>
   <script src="js/paginas/carrinho.js"></script>
 </body>
