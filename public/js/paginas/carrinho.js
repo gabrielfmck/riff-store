@@ -23,7 +23,7 @@ $(function () {
       <tr data-chave="${esc(i.chave)}">
         <td class="col-produto">
           <div class="d-flex align-items-center gap-3">
-            <a class="rs-item-thumb" href="produto.html?slug=${encodeURIComponent(i.slug)}"><img src="${esc(i.imagem)}" alt="${esc(i.nome)}"></a>
+            <a class="rs-item-thumb" href="produto.html?slug=${encodeURIComponent(i.slug)}"><img src="${esc(i.imagem)}" alt="${esc(i.nome)}" width="84" height="84"></a>
             <div>
               <span class="rs-card-banda">${esc(i.banda)}</span>
               <a class="rs-item-nome d-block" href="produto.html?slug=${encodeURIComponent(i.slug)}">${esc(i.nome)}</a>

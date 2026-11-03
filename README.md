@@ -4,7 +4,7 @@ Loja virtual fictícia desenvolvida para **Programação para Web I** — FACOM/
 
 **Integrantes:** Gabriel Fernandes, Rafael Lemos e Nicolas Bernardes.
 
-O projeto tem 31 produtos de exemplo e permite navegar pelo catálogo, usar filtros, montar um carrinho e simular uma compra. Inclui cadastro, login, avaliações, contato e painel administrativo. Pagamentos e envio de e-mail são simulados.
+O projeto tem 31 produtos de exemplo e funciona como um e-commerce completo: catálogo com filtros e busca, camisetas por tamanho, campanhas, kits, desconto progressivo, cupons, frete por estado, checkout com Pix, boleto ou cartão, acompanhamento do pedido, favoritos, avaliações, contato e um painel administrativo com relatórios. Pagamentos, entregas e envio de e-mail são simulados.
 
 O login e o cadastro compartilham uma tela com apresentação da loja e formulários organizados para desktop e celular. A página de contato reúne as perguntas frequentes sobre a loja, pedidos, frete, pagamentos, tamanhos e cuidados com os discos.
 
@@ -25,8 +25,8 @@ riff-store/
 ├── src/                          # Código executado pelo servidor
 │   ├── banco/                    # Conexão, mensagens de erro e compatibilidade
 │   ├── rotas/                    # Autenticação, produtos, pedidos, admin e site
-│   ├── middlewares/              # Controle de acesso e limites de tentativas
-│   └── utils/                    # Validação, formatação de produtos e cupons
+│   ├── middlewares/              # Controle de acesso, limites de tentativas e fotos em WebP
+│   └── utils/                    # Preços, promoções, cupons, pagamentos, CSV e validação
 ├── database/
 │   ├── riff_store.sql            # Estrutura e dados iniciais do MySQL
 │   └── init.js                   # Importa esse SQL pelo comando db:init
@@ -154,6 +154,7 @@ O menu de bandas e o link de promoções abrem o catálogo com filtros na URL. O
 - **Nova instalação:** altere [database/riff_store.sql](database/riff_store.sql).
 - **Banco já existente:** utilize o painel administrativo. Mudanças de estrutura também entram em [atualizar.js](src/banco/atualizar.js), que as aplica sem apagar dados ao iniciar o servidor.
 - **Imagens:** adicione arquivos em `public/img/`, ajuste os caminhos nos dados e registre a origem e a licença em [CREDITOS.md](public/img/CREDITOS.md). Imagens externas (hotlink) não são usadas.
+- **Fotos em WebP:** cada `.jpg` de `public/img/fotos/` tem ao lado uma versão `.webp` (até 1600 px, bem menor). O servidor entrega o WebP no mesmo endereço quando o navegador aceita esse formato; os caminhos no banco continuam `.jpg`. Uma foto nova sem a versão WebP funciona normalmente, só fica mais pesada.
 
 ## Comandos
 
@@ -213,14 +214,15 @@ O menu de bandas e o link de promoções abrem o catálogo com filtros na URL. O
 - **Imagens no painel:** os campos de imagem (produto, galeria, campanha, kit e banner) têm um seletor com as imagens que já estão em `public/img`, com busca e filtro por pasta. Para usar uma imagem nova, coloque o arquivo em `public/img/` (com o crédito em `public/img/CREDITOS.md`).
 - **Avise-me quando chegar:** produtos ou tamanhos esgotados aceitam um pedido de aviso por e-mail (um por produto, tamanho e e-mail). O painel lista os pedidos, mostra quando o estoque voltou e marca o cliente como avisado; o e-mail é simulado.
 - **Vendido X vezes nos últimos 30 dias:** aparece na página do produto a partir de 3 unidades vendidas, contando só pedidos não cancelados.
-- **Compartilhamento e buscadores:** a página de produto chega do servidor com título, descrição, Open Graph, Twitter Card e dados estruturados JSON-LD (schema.org/Product). Para gerar endereços absolutos corretos fora do `localhost`, defina `SITE_URL` no `.env`.
+- **Compartilhamento e buscadores:** a página de produto chega do servidor com título, descrição, Open Graph, Twitter Card e dados estruturados JSON-LD (schema.org/Product). As páginas públicas (início, catálogo, campanha e institucionais) recebem link canônico, Open Graph e Twitter Card; carrinho, checkout, conta, favoritos, login e painel ficam fora dos buscadores (`noindex` e `robots.txt`). Para gerar endereços absolutos corretos fora do `localhost`, defina `SITE_URL` no `.env`.
+- **Acessibilidade:** textos com contraste AA (conferido página por página), foco visível, navegação por teclado em menus, janelas, carrosséis e na busca, `alt` nas imagens e respeito a "reduzir movimento" (sem animações de entrada, carrosséis parados e contagens sem pulsar).
 - **Carrinho e favoritos na conta:** sem login, ficam só no navegador. Ao entrar, são juntados aos da conta (para o mesmo produto e tamanho vale a maior quantidade) e passam a ser salvos no banco a cada mudança; assim, aparecem em qualquer aparelho. Ao sair, saem deste navegador, e o pedido esvazia o carrinho salvo.
 - Ao abrir o site numa nova sessão do navegador, o cliente é avisado se algum item do carrinho mudou de preço, esgotou ou teve a quantidade ajustada ao estoque.
 - O checkout pede o **CPF** (com validação dos dígitos verificadores) e permite escolher um **endereço salvo** ou salvar um novo, que pode virar o endereço padrão.
 - A recuperação de senha mostra um link válido por uma hora; nenhum e-mail é enviado.
 - No servidor, senhas usam bcrypt, consultas são parametrizadas, pedidos utilizam transações e acesso administrativo é validado pela sessão.
 - O `helmet` envia cabeçalhos de segurança, incluindo uma política de conteúdo (CSP) que só libera os arquivos do site, a consulta ao ViaCEP e o player do YouTube. Por isso, as páginas não usam `<script>` inline.
-- Limite de tentativas por IP: 8 logins errados a cada 15 minutos, 5 pedidos de recuperação ou redefinição de senha a cada 15 minutos e 10 cadastros por hora.
+- Limite de tentativas por IP: 8 logins errados, 5 pedidos de recuperação ou redefinição de senha, 15 pedidos de avise-me e 20 consultas de rastreio a cada 15 minutos, e 10 cadastros por hora.
 
 ## Problemas comuns
 

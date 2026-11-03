@@ -60,6 +60,12 @@ async function main() {
   conferir('Produto inexistente devolve 404', (await chamar('GET', '/api/produtos/nao-existe')).status === 404);
   const pagina = await chamar('GET', `/produto.html?slug=${encodeURIComponent(slug)}`);
   conferir('Página de produto com Open Graph e JSON-LD', pagina.texto.includes('og:title') && pagina.texto.includes('application/ld+json'));
+  const inicio = await chamar('GET', '/');
+  conferir('Página inicial com link canônico e Open Graph', inicio.texto.includes('rel="canonical"') && inicio.texto.includes('og:image'));
+  conferir('Carrinho fora dos buscadores', (await chamar('GET', '/carrinho.html')).texto.includes('content="noindex"'));
+  const foto = await fetch(`${BASE}/img/fotos/show-holofote.jpg`, { headers: { Accept: 'image/webp,*/*' } });
+  await foto.arrayBuffer();
+  conferir('Fotos entregues em WebP quando o navegador aceita', foto.status === 200 && foto.headers.get('content-type') === 'image/webp');
 
   conferir('Configurações da loja', (await chamar('GET', '/api/configuracoes')).status === 200);
   const anuncios = await chamar('GET', '/api/anuncios');

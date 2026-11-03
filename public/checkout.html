@@ -7,6 +7,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Finalizar pedido | Riff Store</title>
   <meta name="description" content="Finalização do pedido na Riff Store.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0d0d0d">
   <link rel="icon" href="img/site/favicon.svg" type="image/svg+xml">
   <!-- A ordem das folhas preserva o Bootstrap como base e aplica style.css por último. -->
   <link rel="stylesheet" href="css/fontes.css">
@@ -140,11 +142,11 @@
           <fieldset class="rs-pagamento d-grid gap-2 mb-3">
             <legend class="form-label">Forma de pagamento</legend>
             <input type="radio" class="btn-check" name="pagamento" id="pg-pix" value="pix" checked>
-            <label for="pg-pix"><i class="bi bi-qr-code"></i><span><strong>Pix</strong><small id="pix-rotulo">Aprovação imediata</small></span><span class="logos"><img src="img/pagamentos/pix.svg" alt="Pix"></span></label>
+            <label for="pg-pix"><i class="bi bi-qr-code"></i><span><strong>Pix</strong><small id="pix-rotulo">Aprovação imediata</small></span><span class="logos"><img src="img/pagamentos/pix.svg" alt="Pix" width="44" height="26"></span></label>
             <input type="radio" class="btn-check" name="pagamento" id="pg-cartao" value="cartao">
-            <label for="pg-cartao"><i class="bi bi-credit-card-2-front"></i><span><strong>Cartão de crédito</strong><small id="cartao-rotulo">Parcelamento no cartão</small></span><span class="logos"><img src="img/pagamentos/visa.svg" alt="Visa"><img src="img/pagamentos/mastercard.svg" alt="Mastercard"><img src="img/pagamentos/amex.svg" alt="American Express"></span></label>
+            <label for="pg-cartao"><i class="bi bi-credit-card-2-front"></i><span><strong>Cartão de crédito</strong><small id="cartao-rotulo">Parcelamento no cartão</small></span><span class="logos"><img src="img/pagamentos/visa.svg" alt="Visa" width="44" height="26"><img src="img/pagamentos/mastercard.svg" alt="Mastercard" width="44" height="26"><img src="img/pagamentos/amex.svg" alt="American Express" width="44" height="26"></span></label>
             <input type="radio" class="btn-check" name="pagamento" id="pg-boleto" value="boleto">
-            <label for="pg-boleto"><i class="bi bi-upc-scan"></i><span><strong>Boleto bancário</strong><small>Vence em 3 dias úteis</small></span><span class="logos"><img src="img/pagamentos/boleto.svg" alt="Boleto"></span></label>
+            <label for="pg-boleto"><i class="bi bi-upc-scan"></i><span><strong>Boleto bancário</strong><small>Vence em 3 dias úteis</small></span><span class="logos"><img src="img/pagamentos/boleto.svg" alt="Boleto" width="44" height="26"></span></label>
           </fieldset>
           <div id="dados-cartao" class="row g-3" hidden>
             <div class="col-12">

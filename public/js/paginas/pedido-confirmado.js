@@ -43,7 +43,7 @@ $(function () {
 
     $('#confirmacao-itens').html(p.itens.map(i => `
       <li class="d-flex gap-3 align-items-center mb-3">
-        <a class="rs-item-thumb" style="width:56px;height:56px" href="produto.html?slug=${encodeURIComponent(i.slug)}"><img src="${esc(i.imagem)}" alt=""></a>
+        <a class="rs-item-thumb" style="width:56px;height:56px" href="produto.html?slug=${encodeURIComponent(i.slug)}"><img src="${esc(i.imagem)}" alt="" width="56" height="56" loading="lazy"></a>
         <div class="flex-grow-1 small"><div class="fw-semibold lh-sm">${esc(i.nome_produto)}</div><span class="text-secondary">${i.quantidade}x ${moeda(i.preco_unitario)}${i.tamanho ? ` · ${esc(i.tamanho)}` : ''}</span></div>
         <strong class="small">${moeda(i.quantidade * i.preco_unitario)}</strong>
       </li>`).join(''));

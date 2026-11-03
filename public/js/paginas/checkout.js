@@ -103,7 +103,7 @@ $(function () {
 
       $('#resumo-itens').html(c.itens.map(i => `
         <li class="d-flex gap-3 align-items-center mb-3">
-          <div class="rs-item-thumb position-relative" style="width:58px;height:58px"><img src="${esc(i.imagem)}" alt=""></div>
+          <div class="rs-item-thumb position-relative" style="width:58px;height:58px"><img src="${esc(i.imagem)}" alt="" width="58" height="58"></div>
           <div class="flex-grow-1 small"><div class="fw-semibold lh-sm">${esc(i.nome)}</div><span class="text-secondary">${i.quantidade}x ${moeda(i.preco)}${i.tamanho ? ` · ${esc(i.tamanho)}` : ''}</span></div>
           <strong class="small">${moeda(i.total)}</strong>
         </li>`).join(''));
@@ -295,7 +295,7 @@ $(function () {
       if (!c) return;
       $('#revisao-itens').html(c.itens.map(i => `
         <li class="d-flex align-items-center gap-3 py-2 border-bottom">
-          <div class="rs-item-thumb" style="width:52px;height:52px"><img src="${esc(i.imagem)}" alt=""></div>
+          <div class="rs-item-thumb" style="width:52px;height:52px"><img src="${esc(i.imagem)}" alt="" width="58" height="58"></div>
           <span class="flex-grow-1">${esc(i.nome)}${i.tamanho ? ` <span class="badge text-bg-dark">${esc(i.tamanho)}</span>` : ''}<br><small class="text-secondary">${i.quantidade} x ${moeda(i.preco)}</small></span>
           <strong>${moeda(i.total)}</strong>
         </li>`).join(''));

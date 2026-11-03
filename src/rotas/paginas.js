@@ -94,4 +94,59 @@ async function paginaProduto(req, res, next) {
   }
 }
 
-module.exports = { paginaProduto };
+// Páginas públicas: recebem link canônico, Open Graph e Twitter Card com endereços absolutos.
+// O título e a descrição vêm do próprio HTML; a imagem é a de cada página.
+const PAGINAS_PUBLICAS = {
+  index: 'img/fotos/show-palco-vermelho.jpg',
+  produtos: 'img/fotos/camisetas-arara.jpg',
+  campanha: 'img/fotos/show-luzes-vermelhas.jpg',
+  sobre: 'img/fotos/loja-discos-2.jpg',
+  contato: 'img/fotos/discos-prateleira.jpg',
+  rastrear: 'img/fotos/cds-caixa.jpg',
+  entrega: 'img/fotos/cds-caixa.jpg',
+  trocas: 'img/fotos/camisetas-arara.jpg',
+  privacidade: 'img/fotos/discos-prateleira.jpg',
+  termos: 'img/fotos/discos-prateleira.jpg'
+};
+const modelos = new Map();
+
+function paginaPublica(nome) {
+  const arquivo = path.join(__dirname, '..', '..', 'public', `${nome}.html`);
+  return async (req, res, next) => {
+    try {
+      // Em produção o HTML não muda e fica em memória; em desenvolvimento, é relido a cada acesso.
+      let modelo = process.env.NODE_ENV === 'production' && modelos.get(nome);
+      if (!modelo) { modelo = await fs.promises.readFile(arquivo, 'utf8'); modelos.set(nome, modelo); }
+      const base = origem(req);
+      // Título e descrição já estão escapados no HTML de origem.
+      const titulo = (modelo.match(/<title>([^<]*)<\/title>/) || [])[1] || 'Riff Store';
+      const descricao = (modelo.match(/<meta name="description" content="([^"]*)"/) || [])[1] || '';
+      // O endereço canônico ignora outros parâmetros; mantém só o slug da campanha e os filtros principais do catálogo.
+      const consulta = new URLSearchParams();
+      for (const chave of ['slug', 'categoria', 'bandas']) {
+        if (typeof req.query[chave] === 'string' && req.query[chave]) consulta.set(chave, req.query[chave].slice(0, 160));
+      }
+      const url = `${base}/${nome === 'index' ? '' : `${nome}.html`}${consulta.toString() ? `?${consulta}` : ''}`;
+      const imagem = `${base}/${PAGINAS_PUBLICAS[nome]}`;
+      const meta = `
+  <link rel="canonical" href="${html(url)}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Riff Store">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="${titulo}">
+  <meta property="og:description" content="${descricao}">
+  <meta property="og:url" content="${html(url)}">
+  <meta property="og:image" content="${html(imagem)}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${titulo}">
+  <meta name="twitter:description" content="${descricao}">
+  <meta name="twitter:image" content="${html(imagem)}">
+</head>`;
+      res.type('html').send(modelo.replace('</head>', meta));
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+module.exports = { paginaProduto, paginaPublica, PAGINAS_PUBLICAS };

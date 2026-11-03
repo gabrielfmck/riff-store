@@ -613,3 +613,46 @@ Sem mudanças nesta fase.
 | Estrutura | Nenhuma mudança; os relatórios usam os índices já criados em `pedidos (criado_em)`, `pedidos (status)` e `itens_pedido (produto_id, pedido_id)` |
 | Dados iniciais | Oito pedidos de exemplo de outros clientes passam a usar FRETEROCK (frete zerado) ou VINIL20 (R$ 20 a menos), com o registro em `cupons_uso` |
 | Migração | Nenhuma; bancos existentes não são alterados |
+
+## Fase 12: Acabamento (desempenho, SEO, contraste e animações)
+
+**Funcionalidades**
+
+- Fotos em WebP:
+  - cada foto de `public/img/fotos/` ganhou uma versão `.webp` de até 1600 px (82 fotos: 21,7 MB em JPG para 5,2 MB em WebP; o kit de palhetas caiu de 2,4 MB para 111 KB);
+  - o middleware `webp.js` entrega o WebP no mesmo endereço `.jpg` quando o navegador o aceita (`Vary: Accept`), sem mudar caminhos no banco nem no HTML;
+  - uma imagem cadastrada sem a versão WebP continua sendo entregue em JPG.
+- SEO das páginas públicas:
+  - início, catálogo, campanha e páginas institucionais recebem do servidor link canônico, Open Graph e Twitter Card com endereços absolutos (`SITE_URL` ou o endereço da requisição);
+  - o canônico do catálogo mantém só categoria, bandas e o slug da campanha, sem ordenação ou paginação;
+  - carrinho, checkout, conta, favoritos, login, recuperação de senha e 404 receberam `noindex`;
+  - todas as páginas têm `theme-color`.
+- Contraste AA, medido no navegador em todas as páginas principais e no painel (texto contra o fundo efetivo):
+  - `.text-secondary` do Bootstrap (4,26:1 sobre o cinza claro) passou a usar o cinza da loja;
+  - o verde do desconto no resumo do carrinho (4,1:1) ficou mais escuro;
+  - cards sobre o fundo escuro das ofertas: banda, Pix e contagem de avaliações em tons claros;
+  - rótulos do rodapé e do menu do painel, link "Promoções" do rodapé, contagens do catálogo, preço antigo e tamanhos esgotados;
+  - o botão "Esgotado" deixou de usar a opacidade de 65% e virou cinza sólido legível.
+- Revelação ao rolar: títulos de seção e blocos de conteúdo sobem suavemente ao entrar na tela (IntersectionObserver). Só recebem o efeito os que começam abaixo da dobra, então nada pisca no carregamento; com "reduzir movimento" ou sem suporte, nada é escondido.
+- Tokens de cor: estados e textos auxiliares repetidos no CSS (vermelho para fundo escuro, cinza médio, verde de sucesso, atenção e perigo) viraram variáveis em `:root`.
+- `width` e `height` nas imagens do carrinho, checkout, confirmação, avisos, painel, página Sobre e bandeiras de pagamento, para o navegador reservar o espaço antes de carregar.
+- CSS sem uso removido: modo demonstração, hero e rodapé antigos, linha do tempo antiga, selos de segurança antigos e classes de preço antigas (cerca de 40 linhas).
+
+**Arquivos**
+
+- Novos:
+  - `src/middlewares/webp.js`
+  - `public/img/fotos/**/*.webp`
+- Alterados:
+  - `server.js`
+  - `src/rotas/paginas.js`
+  - `public/css/style.css`
+  - `public/js/compartilhado/app.js`
+  - `public/js/paginas/carrinho.js`, `checkout.js`, `pedido-confirmado.js` e `admin.js`
+  - todas as páginas `public/*.html` (`theme-color`; `noindex` nas privadas), mais `public/sobre.html` e `public/checkout.html` (dimensões das imagens)
+  - `scripts/verificar.js`
+  - `README.md`
+
+**Banco**
+
+Nenhuma mudança.

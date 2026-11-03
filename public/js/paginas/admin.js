@@ -369,7 +369,7 @@ $(function () {
         (sit === 'promocao' && p.precoOriginal) || (sit === 'inativo' && !p.ativo)));
     $('#tabela-produtos').html(lista.map(p => `
       <tr class="${p.ativo ? '' : 'inativo'}">
-        <td><div class="d-flex align-items-center gap-2"><img src="${esc(p.imagem)}" alt="">
+        <td><div class="d-flex align-items-center gap-2"><img src="${esc(p.imagem)}" alt="" width="44" height="44" loading="lazy">
           <div><strong class="d-block lh-sm">${esc(p.nome)}</strong><span class="small text-secondary">${esc(p.banda)}${p.ativo ? '' : ' · <em>inativo</em>'}</span></div></div></td>
         <td class="small">${esc(p.categoria.nome)}</td>
         <td class="text-nowrap">${moeda(p.precoFinal)}${p.precoOriginal ? `<br><small class="text-secondary text-decoration-line-through">${moeda(p.precoOriginal)}</small>` : ''}</td>

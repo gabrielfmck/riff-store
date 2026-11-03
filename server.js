@@ -82,7 +82,12 @@ app.use('/api', (req, res) => res.status(404).json({ erro: 'Rota não encontrada
 // Caminhos sem /api são atendidos pelos HTML, CSS, JavaScript e imagens de public/.
 // A página de produto recebe título, descrição, Open Graph e JSON-LD gerados no servidor,
 // porque robôs de busca e de redes sociais não executam o JavaScript da página.
-app.get(['/produto.html', '/produto'], require('./src/rotas/paginas').paginaProduto);
+const paginas = require('./src/rotas/paginas');
+app.get(['/produto.html', '/produto'], paginas.paginaProduto);
+for (const nome of Object.keys(paginas.PAGINAS_PUBLICAS)) {
+  app.get(nome === 'index' ? ['/', '/index.html', '/index'] : [`/${nome}.html`, `/${nome}`], paginas.paginaPublica(nome));
+}
+app.use(require('./src/middlewares/webp')(path.join(__dirname, 'public')));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 app.use((req, res) => res.status(404).sendFile(path.join(__dirname, 'public', '404.html')));
 

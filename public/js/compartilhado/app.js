@@ -106,7 +106,7 @@
     const icone = { sucesso: 'bi-check-circle-fill', erro: 'bi-exclamation-octagon-fill', info: 'bi-info-circle-fill' }[tipo] || 'bi-info-circle-fill';
     const $t = $(`
       <div class="rs-toast ${tipo}">
-        ${opcoes.imagem ? `<img src="${esc(opcoes.imagem)}" alt="">` : `<i class="bi ${icone}" aria-hidden="true"></i>`}
+        ${opcoes.imagem ? `<img src="${esc(opcoes.imagem)}" alt="" width="46" height="46">` : `<i class="bi ${icone}" aria-hidden="true"></i>`}
         <div class="small"><div class="fw-semibold">${esc(mensagem)}</div>${opcoes.html || ''}</div>
         <button type="button" class="fechar" aria-label="Fechar aviso"><i class="bi bi-x-lg"></i></button>
       </div>`);
@@ -1339,11 +1339,30 @@
     });
   }
 
+  // ------------------------------------------------------------------ Revelação ao rolar
+  // Títulos e blocos de conteúdo sobem suavemente ao entrar na tela. Só recebem o efeito os que
+  // começam abaixo da dobra (nada pisca no carregamento), e nada acontece com "reduzir movimento".
+  const SELETOR_REVELAR = 'main .rs-secao-titulo, main .rs-editorial .row > *, main .rs-beneficios .col, main .rs-pagina-texto > h2, main [data-revelar]';
+  function revelarAoRolar() {
+    if (reduzirMovimento() || !('IntersectionObserver' in window)) return;
+    const observador = new IntersectionObserver(entradas => entradas.forEach(e => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add('visivel');
+      observador.unobserve(e.target);
+    }), { rootMargin: '0px 0px -8% 0px' });
+    document.querySelectorAll(SELETOR_REVELAR).forEach(el => {
+      if (el.getBoundingClientRect().top < window.innerHeight) return;
+      el.classList.add('rs-revelar');
+      observador.observe(el);
+    });
+  }
+
   // ------------------------------------------------------------------ Inicialização
   $(function () {
     if ($('#topo').length) montarCabecalho();
     if ($('#rodape').length) montarRodape();
     aplicarFotos();
+    revelarAoRolar();
     sessaoPronta.then(u => {
       conferirCarrinhoAoAbrir(u);
       if (u) mesclarFavoritos(u);
