@@ -9,7 +9,9 @@ const REGRAS_PADRAO = {
   parcelas_max: 12,
   parcelas_sem_juros: 6,
   parcela_minima: 30,
-  juros_mensal: 2.49
+  juros_mensal: 2.49,
+  // Percentual do valor pago em produtos que volta como saldo (0 desliga o cashback).
+  cashback_percentual: 5
 };
 
 // Arredonda para centavos (evita resíduos de ponto flutuante nas somas).

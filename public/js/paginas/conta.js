@@ -6,7 +6,9 @@
 $(function () {
   const { api, esc, moeda, dataHora, exigirLogin, aviso, mostrarErros, limparErros, regex, carrinho, estoqueDe } = RS;
   const NOME_STATUS = { recebido: 'Recebido', em_separacao: 'Em separação', enviado: 'Enviado', entregue: 'Entregue', cancelado: 'Cancelado' };
-  const SITUACOES = { pendente: 'Aguardando pagamento', aprovado: 'Pago', expirado: 'Pagamento vencido' };
+  const SITUACOES = { pendente: 'Aguardando pagamento', aprovado: 'Pago', expirado: 'Pagamento vencido', cancelado: 'Pagamento cancelado', estornado: 'Pagamento estornado' };
+  // Mesma regra do servidor: depois de enviado, o pedido não pode mais ser cancelado.
+  const CANCELAVEIS = ['recebido', 'em_separacao'];
   const PAGAMENTOS = { pix: 'Pix', cartao: 'Cartão de crédito', boleto: 'Boleto' };
   const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR',
     'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
@@ -16,7 +18,7 @@ $(function () {
   // Abre a aba indicada no endereço (ex.: conta.html#enderecos) e mantém o # ao trocar de aba.
   function abrirAbaDoEndereco() {
     const aba = location.hash.slice(1);
-    if (['pedidos', 'dados', 'enderecos', 'favoritos', 'seguranca'].includes(aba)) bootstrap.Tab.getOrCreateInstance(`#aba-${aba}`).show();
+    if (['pedidos', 'dados', 'enderecos', 'favoritos', 'cashback', 'seguranca'].includes(aba)) bootstrap.Tab.getOrCreateInstance(`#aba-${aba}`).show();
   }
   $('.rs-conta-menu [data-bs-toggle="tab"]').on('shown.bs.tab', function () { history.replaceState(null, '', `#${this.id.replace('aba-', '')}`); });
   window.addEventListener('hashchange', abrirAbaDoEndereco);
@@ -34,7 +36,31 @@ $(function () {
     carregarPedidos();
     carregarEnderecos();
     carregarFavoritos();
+    carregarCashback();
   });
+
+  // ------------------------------------------------------------------ Cashback
+  // Saldo e extrato calculados pelo servidor; aqui só a apresentação.
+  const TIPOS_CASHBACK = {
+    credito: 'Cashback da compra', uso: 'Saldo usado na compra',
+    devolucao: 'Saldo devolvido (pedido cancelado)', estorno: 'Cashback retirado (pedido cancelado)'
+  };
+  function carregarCashback() {
+    api('GET', '/api/cashback').then(c => {
+      $('#cashback-saldo').text(moeda(c.saldo));
+      $('#cashback-regra').html(c.percentual > 0
+        ? `Você recebe <strong>${String(c.percentual).replace('.', ',')}%</strong> do valor pago em produtos, assim que o pagamento é aprovado. O saldo pode pagar até ${c.limiteUso}% dos produtos de um pedido: é só marcar a opção na etapa de pagamento.`
+        : 'O cashback está desativado no momento. O saldo que você já tem continua valendo.');
+      $('#cashback-extrato').html(c.movimentos.length
+        ? `<ul class="rs-cashback-extrato">${c.movimentos.map(m => `
+            <li>
+              <div><strong>${TIPOS_CASHBACK[m.tipo] || esc(m.tipo)}</strong>
+                <small>${dataHora(m.data)}${m.pedidoId ? ` · <a href="pedido-confirmado.html?id=${m.pedidoId}">Pedido #${String(m.pedidoId).padStart(4, '0')}</a>` : ''}</small></div>
+              <span class="${m.valor < 0 ? 'saida' : 'entrada'}">${m.valor < 0 ? '-' : '+'} ${moeda(Math.abs(m.valor))}</span>
+            </li>`).join('')}</ul>`
+        : '<p class="text-secondary">Nenhum lançamento ainda. O cashback da sua próxima compra aparece aqui.</p>');
+    }).catch(err => $('#cashback-extrato').html(`<div class="alert alert-danger">${esc(err.erro)}</div>`));
+  }
 
   // ------------------------------------------------------------------ Pedidos
   // A API filtra o histórico pelo usuário da sessão, sem aceitar o ID de outra conta.
@@ -87,11 +113,26 @@ $(function () {
               <span class="rs-situacao rs-situacao-${esc(p.situacao_pagamento)}">${SITUACOES[p.situacao_pagamento] || ''}</span>
               <a class="btn btn-sm btn-rs-sec" href="pedido-confirmado.html?id=${p.id}">${p.situacao_pagamento === 'pendente' ? 'Ver como pagar' : 'Ver detalhes'}</a>
               <button type="button" class="btn btn-sm btn-rs" data-comprar-novamente="${p.id}"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Comprar novamente</button>
+              ${CANCELAVEIS.includes(p.status) ? `<button type="button" class="btn btn-sm btn-link text-danger ms-sm-auto" data-cancelar-pedido="${p.id}">Cancelar pedido</button>` : ''}
             </div>
           </div>
         </article>`).join(''));
     }).catch(err => $('#lista-pedidos').html(`<div class="alert alert-danger">${esc(err.erro)}</div>`));
   }
+
+  // Cancelar: o servidor confere de novo se o pedido é desta conta e se ainda não foi enviado.
+  $('#lista-pedidos').on('click', '[data-cancelar-pedido]', function () {
+    const pedido = pedidos.find(p => p.id === Number($(this).data('cancelarPedido')));
+    const numero = `#${String(pedido.id).padStart(4, '0')}`;
+    const consequencia = pedido.situacao_pagamento === 'aprovado'
+      ? 'O valor pago será estornado (simulação).'
+      : 'Nenhum valor foi cobrado.';
+    if (!confirm(`Cancelar o pedido ${numero}?\n${consequencia} Os itens voltam ao estoque e o cancelamento não pode ser desfeito.`)) return;
+    $(this).prop('disabled', true);
+    api('POST', `/api/pedidos/${pedido.id}/cancelar`)
+      .then(r => { aviso(r.mensagem, 'sucesso'); carregarPedidos(); carregarCashback(); })
+      .catch(err => { aviso(err.erro, 'erro'); carregarPedidos(); });
+  });
 
   // Comprar novamente: coloca no carrinho os itens do pedido que ainda estão disponíveis,
   // com o preço e o estoque de agora (o carrinho limita a quantidade ao estoque do tamanho).

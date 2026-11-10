@@ -15,6 +15,8 @@ const { salvarEnderecoDoPedido } = require('./enderecos');
 const { exigirLogin } = require('../middlewares/autenticacao');
 const { limiteRastreio } = require('../middlewares/limites');
 const { registrarStatus, carregarHistoricos } = require('../utils/historico');
+const { cancelarPedido, ErroCancelamento } = require('../utils/cancelamento');
+const { registrarUso, creditarPedido } = require('../utils/cashback');
 
 const router = express.Router();
 
@@ -75,7 +77,7 @@ async function anexarItens(pedidos) {
 router.get('/', exigirLogin, async (req, res) => {
   await expirarPagamentos(db);
   const [pedidos] = await db.query(
-    `SELECT id, total, subtotal, frete, desconto_promocoes, promocoes, desconto, desconto_pagamento, juros, parcelas, cupom, status,
+    `SELECT id, total, subtotal, frete, desconto_promocoes, promocoes, desconto, desconto_pagamento, cashback_usado, cashback_ganho, juros, parcelas, cupom, status,
             forma_pagamento, situacao_pagamento, pagamento_expira_em, pago_em, criado_em, cidade, uf, prazo_min, prazo_max, codigo_rastreio
        FROM pedidos WHERE usuario_id = ? ORDER BY criado_em DESC`, [req.session.usuario.id]
   );
@@ -93,7 +95,7 @@ router.get('/:id', exigirLogin, async (req, res) => {
     id: p.id, criadoEm: p.criado_em, status: p.status, codigoRastreio: p.codigo_rastreio, historico: p.historico,
     cliente: { nome: p.nome_cliente, email: p.email, telefone: p.telefone, cpf: p.cpf },
     entrega: { cep: p.cep, endereco: p.endereco, numero: p.numero, complemento: p.complemento, bairro: p.bairro, cidade: p.cidade, uf: p.uf, prazoMin: p.prazo_min, prazoMax: p.prazo_max },
-    valores: { subtotal: p.subtotal, descontoPromocoes: p.desconto_promocoes, promocoes: p.promocoes, desconto: p.desconto, cupom: p.cupom, descontoPagamento: p.desconto_pagamento, frete: p.frete, juros: p.juros, total: p.total },
+    valores: { subtotal: p.subtotal, descontoPromocoes: p.desconto_promocoes, promocoes: p.promocoes, desconto: p.desconto, cupom: p.cupom, descontoPagamento: p.desconto_pagamento, cashbackUsado: p.cashback_usado, cashbackGanho: p.cashback_ganho, frete: p.frete, juros: p.juros, total: p.total },
     pagamento: dadosPagamento(p),
     itens: p.itens
   });
@@ -133,7 +135,35 @@ router.post('/:id/pagar', exigirLogin, async (req, res) => {
     [req.params.id, req.session.usuario.id]
   );
   if (!r.affectedRows) return res.status(409).json({ erro: 'Este pedido não tem pagamento pendente (ou o prazo já venceu).' });
-  res.json({ mensagem: 'Pagamento confirmado! (simulação)' });
+  // Com o pagamento aprovado, o cashback do pedido entra no saldo do cliente.
+  const creditado = await creditarPedido(db, parseInt(req.params.id, 10) || 0);
+  res.json({ mensagem: creditado ? 'Pagamento confirmado! O cashback já está no seu saldo. (simulação)' : 'Pagamento confirmado! (simulação)' });
+});
+
+// POST /api/pedidos/:id/cancelar -> o cliente cancela um pedido seu que ainda não foi enviado
+router.post('/:id/cancelar', exigirLogin, async (req, res) => {
+  // Um Pix ou boleto vencido é cancelado antes, para a resposta refletir a situação real.
+  await expirarPagamentos(db);
+  const conn = await db.getConnection();
+  try {
+    // Status, histórico, estoque e cupom mudam juntos: uma falha desfaz o conjunto inteiro.
+    await conn.beginTransaction();
+    const { estornado } = await cancelarPedido(conn, parseInt(req.params.id, 10) || 0, req.session.usuario.id);
+    await conn.commit();
+    limparCacheVendas();
+    res.json({
+      mensagem: estornado
+        ? 'Pedido cancelado. O valor pago será estornado (simulação) e os itens voltaram ao estoque.'
+        : 'Pedido cancelado. Nenhum valor foi cobrado e os itens voltaram ao estoque.',
+      estornado
+    });
+  } catch (err) {
+    await conn.rollback();
+    if (err instanceof ErroCancelamento) return res.status(err.status).json({ erro: err.message });
+    throw err;
+  } finally {
+    conn.release();
+  }
 });
 
 // POST /api/pedidos -> registra o pedido e dá baixa no estoque (pagamento simulado)
@@ -152,7 +182,8 @@ router.post('/', exigirLogin, async (req, res) => {
     // Pedido, itens, estoque e uso do cupom pertencem à mesma transação: uma falha desfaz o conjunto inteiro.
     await conn.beginTransaction();
 
-    const [[usuario]] = await conn.query('SELECT bloqueado FROM usuarios WHERE id = ?', [req.session.usuario.id]);
+    // FOR UPDATE trava a conta até o fim: dois pedidos simultâneos não gastam o mesmo saldo de cashback.
+    const [[usuario]] = await conn.query('SELECT bloqueado FROM usuarios WHERE id = ? FOR UPDATE', [req.session.usuario.id]);
     if (!usuario || usuario.bloqueado) {
       await conn.rollback();
       return res.status(403).json({ erro: 'Sua conta não pode realizar pedidos no momento.' });
@@ -168,6 +199,7 @@ router.post('/', exigirLogin, async (req, res) => {
         uf: dados.uf,
         pagamento: dados.pagamento,
         parcelas: req.body.parcelas,
+        usarCashback: req.body.usarCashback === true,
         email: dados.email,
         usuario: req.session.usuario
       }, { estrito: true });
@@ -201,6 +233,12 @@ router.post('/', exigirLogin, async (req, res) => {
               cartao_final = ?, cartao_bandeira = ?, pago_em = ? WHERE id = ?`,
       [pg.situacao, pg.expiraEm || null, pg.codigo || null, pg.cartaoFinal || null, pg.cartaoBandeira || null, pg.pagoEm || null, pedidoId]
     );
+
+    // Cashback: o saldo usado sai do extrato agora; o crédito entra quando o pagamento é aprovado
+    // (no cartão, já nesta transação).
+    await conn.query('UPDATE pedidos SET cashback_usado = ?, cashback_ganho = ? WHERE id = ?', [calculo.cashback.usado, calculo.cashback.ganho, pedidoId]);
+    await registrarUso(conn, req.session.usuario.id, pedidoId, calculo.cashback.usado);
+    await creditarPedido(conn, pedidoId);
 
     for (const i of itens) {
       await conn.query(

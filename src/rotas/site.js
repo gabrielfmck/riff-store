@@ -8,13 +8,14 @@ const express = require('express');
 const db = require('../banco/conexao');
 const { texto, emailValido } = require('../utils/validacao');
 const { calcularCarrinho } = require('../utils/precos');
+const { limiteContato, limiteNewsletter, limiteCupom } = require('../middlewares/limites');
 
 const router = express.Router();
 
 const ASSUNTOS = ['duvida', 'pedido', 'troca', 'sugestao', 'outro'];
 
 // POST /api/mensagens -> salva a mensagem do "Fale Conosco"
-router.post('/mensagens', async (req, res) => {
+router.post('/mensagens', limiteContato, async (req, res) => {
   const nome = texto(req.body.nome, 120);
   const email = texto(req.body.email, 160).toLowerCase();
   const assunto = texto(req.body.assunto, 40);
@@ -35,7 +36,7 @@ router.post('/mensagens', async (req, res) => {
 });
 
 // POST /api/newsletter -> inscreve o e-mail (e libera o cupom ROCK10)
-router.post('/newsletter', async (req, res) => {
+router.post('/newsletter', limiteNewsletter, async (req, res) => {
   const email = texto(req.body.email, 160).toLowerCase();
   if (!emailValido(email)) return res.status(400).json({ erro: 'Informe um e-mail válido.', campos: { email: 'Informe um e-mail válido.' } });
   // A chave do e-mail evita duplicatas; INSERT IGNORE mantém a inscrição mesmo se ela já existir.
@@ -45,7 +46,7 @@ router.post('/newsletter', async (req, res) => {
 
 // POST /api/cupons/validar { codigo, itens, email } -> confere o cupom para os itens do carrinho.
 // O desconto é calculado pelo mesmo motor de preços usado no pedido.
-router.post('/cupons/validar', async (req, res) => {
+router.post('/cupons/validar', limiteCupom, async (req, res) => {
   const calculo = await calcularCarrinho(db, {
     itens: req.body.itens, cupom: texto(req.body.codigo, 20), email: texto(req.body.email, 160), usuario: req.session.usuario || null
   });
@@ -68,7 +69,7 @@ router.get('/anuncios', async (req, res) => {
 // enquanto ela estiver valendo; a resposta traz o fim da campanha para a contagem regressiva.
 router.get('/banners', async (req, res) => {
   const [linhas] = await db.query(
-    `SELECT b.id, b.kicker, b.titulo, b.subtitulo, b.imagem, b.imagem_alt, b.cta_texto, b.cta_link, b.cta2_texto, b.cta2_link,
+    `SELECT b.id, b.kicker, b.titulo, b.subtitulo, b.imagem, b.imagem_alt, b.imagem_lateral, b.cta_texto, b.cta_link, b.cta2_texto, b.cta2_link,
             b.decoracao, ca.slug AS campanha_slug, ca.fim AS campanha_fim, ca.percentual AS campanha_percentual
        FROM banners b
        LEFT JOIN campanhas ca ON ca.id = b.campanha_id

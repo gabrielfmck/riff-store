@@ -7,13 +7,15 @@
  *   1. preço do item: o menor entre a promoção do produto e a campanha ativa (catalogo.js);
  *   2. kits e desconto progressivo (promocoes.js);
  *   3. cupom, sobre o que sobrou dos produtos (ou o frete, no cupom de frete grátis);
- *   4. Pix: percentual sobre os produtos já com os descontos, sem incluir o frete.
+ *   4. Pix: percentual sobre os produtos já com os descontos, sem incluir o frete;
+ *   5. saldo de cashback (cashback.js): abate parte dos produtos, quando o cliente pede.
  * O frete grátis considera o subtotal dos produtos antes de qualquer desconto.
  */
 const { precoVigente, campanhasAtivas, carregarVariacoes, formatarLista, PRECO_VIGENTE_SQL } = require('./catalogo');
 const { carregarPromocoes, aplicarPromocoes } = require('./promocoes');
 const { verificarCupom, calcularDescontoCupom, ErroCupom } = require('./cupons');
 const { carregarRegras, calcularParcelas, centavos } = require('./regras');
+const { saldoDoCliente, calcularCashback, LIMITE_USO } = require('./cashback');
 
 // Frete simulado por região: valor e prazo em dias úteis após a separação.
 const REGIOES_FRETE = [
@@ -84,7 +86,7 @@ function calcularFrete(uf, subtotal, regras) {
 
 /*
  * Calcula o carrinho com os dados atuais do banco.
- * entrada: { itens: [{ id, quantidade, tamanho }], cupom, cep ou uf, pagamento, parcelas,
+ * entrada: { itens: [{ id, quantidade, tamanho }], cupom, cep ou uf, pagamento, parcelas, usarCashback,
  *            usuario: { id, email } ou null, email (do checkout ou da newsletter) }
  * opcoes.estrito: usado no pedido. Qualquer item indisponível gera ErroCarrinho, e as linhas
  *   são travadas (FOR UPDATE) na conexão da transação. Sem ele (carrinho), os itens são
@@ -232,10 +234,16 @@ async function calcularCarrinho(db, entrada, opcoes = {}) {
   const descontoPixValor = centavos(produtosComDesconto * regras.desconto_pix / 100);
   const pagamento = ['pix', 'cartao', 'boleto'].includes(entrada.pagamento) ? entrada.pagamento : null;
   const descontoPagamento = pagamento === 'pix' ? descontoPixValor : 0;
-  const totalSemJuros = centavos(produtosComDesconto - descontoPagamento + valorFrete);
+  // Cashback: saldo do cliente logado, quanto ele usa neste pedido e quanto ganha de volta.
+  const saldoCashback = entrada.usuario && itens.length ? await saldoDoCliente(db, entrada.usuario.id) : 0;
+  const usarCashback = entrada.usarCashback === true;
+  const cashback = calcularCashback(centavos(produtosComDesconto - descontoPagamento), saldoCashback, usarCashback, regras.cashback_percentual);
+  cashback.limiteUso = LIMITE_USO;
+  const totalSemJuros = centavos(produtosComDesconto - descontoPagamento + valorFrete - cashback.usado);
 
   // Parcelas valem para o cartão: o total com juros depende da opção escolhida.
-  const opcoesParcelas = calcularParcelas(centavos(produtosComDesconto + valorFrete), regras);
+  const baseParcelas = centavos(produtosComDesconto + valorFrete - cashback.usado);
+  const opcoesParcelas = calcularParcelas(baseParcelas, regras);
   let parcelasEscolhidas = 1;
   let juros = 0;
   if (pagamento === 'cartao') {
@@ -245,7 +253,7 @@ async function calcularCarrinho(db, entrada, opcoes = {}) {
       if (estrito) throw new ErroCarrinho('Número de parcelas indisponível para este valor.', 400, { parcelas: 'Escolha uma das opções de parcelamento.' });
     } else {
       parcelasEscolhidas = opcao.n;
-      juros = centavos(opcao.total - (produtosComDesconto + valorFrete));
+      juros = centavos(opcao.total - baseParcelas);
     }
   }
 
@@ -271,7 +279,14 @@ async function calcularCarrinho(db, entrada, opcoes = {}) {
       falta,
       percentual: Math.min(100, Math.round((subtotal / regras.frete_gratis_minimo) * 100))
     },
-    pix: { percentual: regras.desconto_pix, desconto: descontoPixValor, total: centavos(produtosComDesconto - descontoPixValor + valorFrete) },
+    pix: {
+      percentual: regras.desconto_pix,
+      desconto: descontoPixValor,
+      // Total no Pix já com o saldo de cashback, se o cliente pediu para usá-lo.
+      total: centavos(produtosComDesconto - descontoPixValor + valorFrete -
+        calcularCashback(centavos(produtosComDesconto - descontoPixValor), saldoCashback, usarCashback, 0).usado)
+    },
+    cashback,
     pagamento,
     descontoPagamento,
     parcelas: opcoesParcelas,

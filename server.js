@@ -12,6 +12,7 @@ const path = require('path');
 const express = require('express');
 const session = require('express-session');
 const helmet = require('helmet');
+const compression = require('compression');
 const db = require('./src/banco/conexao');
 const databaseErrorMessage = require('./src/banco/erros');
 
@@ -51,6 +52,10 @@ app.use(helmet({
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
 }));
 
+// Compacta as respostas de texto (HTML, CSS, JavaScript e JSON) para quem aceita gzip ou Brotli.
+// Imagens e fontes já são formatos compactados e passam sem alteração.
+app.use(compression());
+
 // Converte o corpo JSON em req.body e limita o tamanho aceito da requisição.
 app.use(express.json({ limit: '100kb' }));
 
@@ -70,6 +75,7 @@ app.use('/api/auth', require('./src/rotas/autenticacao'));
 app.use('/api/pedidos', require('./src/rotas/pedidos'));
 app.use('/api/enderecos', require('./src/rotas/enderecos'));
 app.use('/api/favoritos', require('./src/rotas/favoritos'));
+app.use('/api/cashback', require('./src/rotas/cashback'));
 app.use('/api/admin', require('./src/rotas/admin'));
 app.use('/api', require('./src/rotas/produtos'));
 app.use('/api', require('./src/rotas/carrinho'));
@@ -88,7 +94,19 @@ for (const nome of Object.keys(paginas.PAGINAS_PUBLICAS)) {
   app.get(nome === 'index' ? ['/', '/index.html', '/index'] : [`/${nome}.html`, `/${nome}`], paginas.paginaPublica(nome));
 }
 app.use(require('./src/middlewares/webp')(path.join(__dirname, 'public')));
-app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
+// Cache do navegador conforme a frequência com que cada tipo de arquivo muda:
+// bibliotecas e fontes de vendor/ só mudam ao trocar de versão; imagens raramente;
+// páginas, estilos e scripts da loja são conferidos a cada visita (o ETag evita baixar de novo).
+const UM_DIA = 24 * 60 * 60;
+app.use(express.static(path.join(__dirname, 'public'), {
+  extensions: ['html'],
+  setHeaders(res, arquivo) {
+    const relativo = path.relative(path.join(__dirname, 'public'), arquivo).split(path.sep).join('/');
+    if (relativo.startsWith('vendor/')) res.setHeader('Cache-Control', `public, max-age=${30 * UM_DIA}`);
+    else if (relativo.startsWith('img/')) res.setHeader('Cache-Control', `public, max-age=${UM_DIA}`);
+    else res.setHeader('Cache-Control', 'no-cache');
+  }
+}));
 app.use((req, res) => res.status(404).sendFile(path.join(__dirname, 'public', '404.html')));
 
 // Tratamento de erros: orienta sobre o banco ou devolve uma mensagem genérica.

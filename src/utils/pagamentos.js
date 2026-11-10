@@ -4,8 +4,10 @@
  * - Boleto: linha digitável de banco fictício (000), vencimento em 3 dias úteis.
  * - Cartão: o número é conferido (Luhn, bandeira e validade) e descartado; o pedido guarda
  *   apenas os 4 últimos dígitos e a bandeira. O CVV nunca é enviado ao servidor.
- * Pagamentos pendentes que vencem são cancelados e os itens voltam ao estoque.
+ * Pagamentos pendentes que vencem são cancelados: os itens voltam ao estoque e o cupom é liberado.
  */
+const { devolverPedido } = require('./cancelamento');
+
 const PIX_MINUTOS = 30;
 const BOLETO_DIAS_UTEIS = 3;
 // Chave aleatória fictícia: um aplicativo de banco não encontra este recebedor.
@@ -103,7 +105,8 @@ function gerarLinhaDigitavel(pedidoId, total, vencimento) {
   const base = new Date(2025, 1, 22);
   const fator = String(1000 + Math.round((vencimento - base) / 86400000)).padStart(4, '0');
   const valor = String(Math.round(total * 100)).padStart(10, '0');
-  const livre = `RIFF${String(pedidoId).padStart(10, '0')}0000000000`.replace(/\D/g, '0').slice(0, 25);
+  // Campo livre de 25 dígitos: com os demais campos, a linha digitável soma os 47 dígitos do padrão.
+  const livre = `RIFF${String(pedidoId).padStart(10, '0')}`.replace(/\D/g, '0').padEnd(25, '0');
   const c1 = '0009' + livre.slice(0, 5);
   const c2 = livre.slice(5, 15);
   const c3 = livre.slice(15, 25);
@@ -150,11 +153,8 @@ async function expirarPagamentos(db) {
       );
       if (r.affectedRows) {
         await conn.query("INSERT INTO pedidos_historico (pedido_id, status) VALUES (?, 'cancelado')", [id]);
-        const [itens] = await conn.query('SELECT produto_id, variacao_id, quantidade FROM itens_pedido WHERE pedido_id = ?', [id]);
-        for (const i of itens) {
-          await conn.query('UPDATE produtos SET estoque = estoque + ? WHERE id = ?', [i.quantidade, i.produto_id]);
-          if (i.variacao_id) await conn.query('UPDATE produto_variacoes SET estoque = estoque + ? WHERE id = ?', [i.quantidade, i.variacao_id]);
-        }
+        // Itens de volta ao estoque e cupom liberado, como no cancelamento feito pelo cliente.
+        await devolverPedido(conn, id);
       }
       await conn.commit();
     } catch (err) {

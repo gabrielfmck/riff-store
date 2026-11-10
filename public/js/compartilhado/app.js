@@ -423,8 +423,12 @@
     (p.historico || []).forEach(h => { datas[h.status] = h.data; });
     const pagamento = p.pagamento || { situacao: p.situacao_pagamento, pagoEm: p.pago_em };
     if (p.status === 'cancelado') {
+      // O motivo vem da situação do pagamento: vencido, cancelado antes de pagar ou estornado.
+      const motivo = pagamento.situacao === 'estornado' ? 'Cancelado a pedido do cliente. O valor pago será estornado (simulação) e os itens voltaram ao estoque.'
+        : pagamento.situacao === 'cancelado' ? 'Cancelado a pedido do cliente antes do pagamento. Os itens voltaram ao estoque.'
+          : 'O pagamento não foi confirmado no prazo e os itens voltaram ao estoque.';
       return `<ol class="rs-timeline"><li class="feito"><strong>Pedido recebido</strong><time>${dataHora(datas.recebido || p.criadoEm || p.criado_em)}</time></li>
-        <li class="cancelado"><strong>Pedido cancelado</strong><span>O pagamento não foi confirmado no prazo e os itens voltaram ao estoque.</span>${datas.cancelado ? `<time>${dataHora(datas.cancelado)}</time>` : ''}</li></ol>`;
+        <li class="cancelado"><strong>Pedido cancelado</strong><span>${motivo}</span>${datas.cancelado ? `<time>${dataHora(datas.cancelado)}</time>` : ''}</li></ol>`;
     }
     const ordem = ['recebido', 'em_separacao', 'enviado', 'entregue'];
     const atual = ordem.indexOf(p.status);
@@ -457,10 +461,10 @@
         <span class="rs-preco">${moeda(p.precoFinal)}</span>
       </div>
       ${p.economia ? `<div class="rs-economia">Economize ${moeda(p.economia)}</div>` : ''}
-      ${esgotado
+      <div class="rs-card-pagamento">${esgotado
         ? '<div class="rs-parcela">Indisponível no momento</div>'
         : `<div class="rs-pix"><strong>${moeda(p.precoPix)}</strong> no Pix</div>
-           ${p.parcelamento ? `<div class="rs-parcela">ou ${p.parcelamento.n}x de ${moeda(p.parcelamento.valor)} sem juros</div>` : ''}`}`;
+           ${p.parcelamento ? `<div class="rs-parcela">ou ${p.parcelamento.n}x de ${moeda(p.parcelamento.valor)} sem juros</div>` : ''}`}</div>`;
   }
 
   // Card de produto usado na vitrine, destaques, ofertas, favoritos e relacionados.
@@ -487,7 +491,7 @@
         <div class="rs-card-corpo">
           <span class="rs-card-banda">${esc(p.banda)}</span>
           <h3 class="rs-card-nome"><a href="${link}">${esc(p.nome)}</a></h3>
-          ${p.mediaNotas ? `<div class="mb-2">${estrelas(p.mediaNotas, p.totalAvaliacoes)}</div>` : ''}
+          <div class="rs-card-nota">${p.mediaNotas ? estrelas(p.mediaNotas, p.totalAvaliacoes) : ''}</div>
           ${opcoes.contagem && p.promocaoFim ? `<div class="mb-2"><span class="rs-contagem-mini" data-contagem-mini="${esc(p.promocaoFim)}"><i class="bi bi-alarm"></i> <span>--</span></span></div>` : ''}
           ${blocoPreco(p)}
           <a href="${link}" class="btn ${esgotado ? 'btn-rs-sec' : 'btn-rs'} btn-sm w-100 mt-2">${esgotado ? 'Avise-me' : 'Ver detalhes'}</a>
@@ -1264,7 +1268,7 @@
             <div class="col-lg-6">
               <span class="rs-rotulo-base">Compra segura</span>
               <!-- Selos próprios e fictícios da loja (não representam certificadoras reais) -->
-              <ul class="rs-selos-compra justify-content-start mt-2 mb-0" aria-label="Garantias da Riff Store">
+              <ul class="rs-selos-compra rs-selos-rodape justify-content-start mt-2 mb-0" aria-label="Garantias da Riff Store">
                 <li><img src="img/selos/compra-segura.svg" alt="Compra segura" width="168" height="52" loading="lazy"></li>
                 <li><img src="img/selos/dados-protegidos.svg" alt="Dados protegidos: o cartão não é guardado" width="168" height="52" loading="lazy"></li>
                 <li><img src="img/selos/troca-garantida.svg" alt="Troca garantida: primeira troca grátis em 30 dias" width="168" height="52" loading="lazy"></li>
@@ -1277,8 +1281,7 @@
         <div class="container">
           <div class="rs-footer-legal">
             <p class="mb-1">© ${ano} Riff Store · Merch &amp; Vinis de Rock. Todos os direitos reservados.</p>
-            <p class="mb-1">Riff Store Comércio de Artigos Musicais Ltda. (empresa fictícia) · CNPJ 00.000.000/0001-00 (fictício) · Rua Imaginária do Rock, 1000 – Centro, Monte Carmelo – MG (endereço fictício)</p>
-            <p class="mb-0"><strong>Projeto acadêmico, nenhuma venda real:</strong> loja criada para a disciplina Programação para Web I (FACOM/UFU, Monte Carmelo – MG). Nenhum pagamento é cobrado e nenhum produto é entregue. Marcas e capas pertencem aos seus donos.</p>
+            <p class="mb-0">Riff Store Comércio de Artigos Musicais Ltda. (empresa fictícia) · CNPJ 00.000.000/0001-00 (fictício) · Rua Imaginária do Rock, 1000 – Centro, Monte Carmelo – MG</p>
           </div>
           <a href="#topo" class="rs-voltar-topo" id="rs-voltar-topo"><i class="bi bi-arrow-up" aria-hidden="true"></i> Voltar ao topo</a>
         </div>

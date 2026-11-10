@@ -75,7 +75,7 @@
           <div class="rs-resumo-linha"><span>Frete <span class="small text-secondary" id="frete-destino"></span></span><strong id="frete">–</strong></div>
           <form class="rs-cep mb-3" id="form-cep" novalidate>
             <label for="cep-carrinho" class="form-label small fw-semibold mb-1">Calcular frete e prazo</label>
-            <div class="input-group input-group-sm">
+            <div class="input-group">
               <input type="text" class="form-control" id="cep-carrinho" placeholder="00000-000" inputmode="numeric" autocomplete="postal-code" data-mascara="cep" aria-describedby="cep-erro prazo-entrega">
               <button class="btn btn-rs-sec" type="submit">Calcular</button>
             </div>
@@ -103,7 +103,8 @@
           </div>
           <div class="rs-resumo-linha rs-resumo-total"><span>Total</span><span id="total">R$ 0,00</span></div>
           <p class="small text-end mb-1" id="total-pix"></p>
-          <p class="small text-secondary text-end mb-4" id="parcelas"></p>
+          <p class="small text-secondary text-end mb-3" id="parcelas"></p>
+          <p class="rs-cashback-aviso mb-3" id="cashback-carrinho" hidden></p>
           <div class="d-grid gap-2">
             <a href="checkout.html" class="btn btn-rs btn-lg">Finalizar pedido <i class="bi bi-arrow-right ms-1"></i></a>
             <a href="produtos.html" class="btn btn-rs-sec">Continuar comprando</a>

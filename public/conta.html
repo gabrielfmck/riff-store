@@ -39,6 +39,7 @@
             <button class="nav-link" id="aba-dados" data-bs-toggle="tab" data-bs-target="#painel-dados" type="button" role="tab" aria-controls="painel-dados" aria-selected="false"><i class="bi bi-person-gear"></i> Meus dados</button>
             <button class="nav-link" id="aba-enderecos" data-bs-toggle="tab" data-bs-target="#painel-enderecos" type="button" role="tab" aria-controls="painel-enderecos" aria-selected="false"><i class="bi bi-geo-alt"></i> Endereços</button>
             <button class="nav-link" id="aba-favoritos" data-bs-toggle="tab" data-bs-target="#painel-favoritos" type="button" role="tab" aria-controls="painel-favoritos" aria-selected="false"><i class="bi bi-heart"></i> Favoritos</button>
+            <button class="nav-link" id="aba-cashback" data-bs-toggle="tab" data-bs-target="#painel-cashback" type="button" role="tab" aria-controls="painel-cashback" aria-selected="false"><i class="bi bi-cash-coin"></i> Cashback</button>
             <button class="nav-link" id="aba-seguranca" data-bs-toggle="tab" data-bs-target="#painel-seguranca" type="button" role="tab" aria-controls="painel-seguranca" aria-selected="false"><i class="bi bi-shield-lock"></i> Senha e segurança</button>
             <a class="nav-link" href="rastrear.html"><i class="bi bi-truck"></i> Rastrear um pedido</a>
             <a class="nav-link" href="admin.html" id="link-admin" hidden><i class="bi bi-speedometer2"></i> Painel administrativo</a>
@@ -93,6 +94,16 @@
           <section class="tab-pane fade" id="painel-favoritos" role="tabpanel" aria-labelledby="aba-favoritos" tabindex="0">
             <h2 class="mb-4">Favoritos</h2>
             <div class="row row-cols-2 row-cols-md-3 g-3" id="conta-favoritos"></div>
+          </section>
+
+          <section class="tab-pane fade" id="painel-cashback" role="tabpanel" aria-labelledby="aba-cashback" tabindex="0">
+            <h2 class="mb-4">Cashback</h2>
+            <div class="rs-cashback-saldo mb-4">
+              <div><small>Saldo disponível</small><strong id="cashback-saldo">R$ 0,00</strong></div>
+              <p class="mb-0 small" id="cashback-regra"></p>
+            </div>
+            <h3 class="h5 mb-3">Extrato</h3>
+            <div id="cashback-extrato"></div>
           </section>
 
           <section class="tab-pane fade" id="painel-seguranca" role="tabpanel" aria-labelledby="aba-seguranca" tabindex="0">

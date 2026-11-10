@@ -727,6 +727,7 @@ rotasPromocao('/banners', 'banners', {
     const dados = {
       kicker: opcional(body.kicker, 60), titulo: texto(body.titulo, 120), subtitulo: opcional(body.subtitulo, 255),
       imagem: texto(body.imagem, 255), imagem_alt: opcional(body.imagemAlt, 160),
+      imagem_lateral: opcional(body.imagemLateral, 255),
       cta_texto: opcional(body.ctaTexto, 40), cta_link: opcional(body.ctaLink, 255),
       cta2_texto: opcional(body.cta2Texto, 40), cta2_link: opcional(body.cta2Link, 255),
       decoracao: ['nenhuma', 'disco', 'oferta', 'campanha'].includes(body.decoracao) ? body.decoracao : 'nenhuma',
@@ -739,6 +740,7 @@ rotasPromocao('/banners', 'banners', {
     const erros = {};
     if (dados.titulo.length < 3) erros.titulo = 'Informe o título.';
     if (!IMAGEM_LOCAL.test(dados.imagem)) erros.imagem = 'Use uma imagem da pasta img/ (ex.: img/fotos/show-holofote.jpg).';
+    if (dados.imagem_lateral && !IMAGEM_LOCAL.test(dados.imagem_lateral)) erros.imagemLateral = 'Use uma imagem da pasta img/ (ex.: img/fotos/banner-slipknot-produtos.webp).';
     if (dados.cta_link && !linkSeguro(dados.cta_link)) erros.ctaLink = 'Use uma página da loja, uma âncora ou um endereço https.';
     if (dados.cta2_link && !linkSeguro(dados.cta2_link)) erros.cta2Link = 'Use uma página da loja, uma âncora ou um endereço https.';
     if (dados.cta_texto && !dados.cta_link) erros.ctaLink = 'Informe o link do botão.';
@@ -794,7 +796,8 @@ const LIMITES_REGRAS = {
   parcelas_max: [1, 24, true],
   parcelas_sem_juros: [1, 24, true],
   parcela_minima: [0, 1000, false],
-  juros_mensal: [0, 20, false]
+  juros_mensal: [0, 20, false],
+  cashback_percentual: [0, 30, false]
 };
 
 router.put('/configuracoes', async (req, res) => {

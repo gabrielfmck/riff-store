@@ -8,6 +8,7 @@ const { texto } = require('../utils/validacao');
 const { calcularCarrinho, calcularFrete, ufDoCep, sugestoesFreteGratis, UFS } = require('../utils/precos');
 const { carregarRegras } = require('../utils/regras');
 const { exigirLogin } = require('../middlewares/autenticacao');
+const { limiteCupomNoCarrinho } = require('../middlewares/limites');
 
 const router = express.Router();
 
@@ -21,12 +22,13 @@ function lerEntrada(req) {
     pagamento: texto(req.body.pagamento, 10),
     parcelas: req.body.parcelas,
     email: texto(req.body.email, 160),
+    usarCashback: req.body.usarCashback === true,
     usuario: req.session.usuario || null
   };
 }
 
 // POST /api/carrinho/calcular -> valores atuais do carrinho e sugestões para o frete grátis
-router.post('/carrinho/calcular', async (req, res) => {
+router.post('/carrinho/calcular', limiteCupomNoCarrinho, async (req, res) => {
   const resultado = await calcularCarrinho(db, lerEntrada(req));
   const sugestoes = await sugestoesFreteGratis(db, resultado.freteGratis.falta, resultado.itens.map(i => i.id));
   res.json({ ...resultado, sugestoes });

@@ -70,6 +70,7 @@
             <span class="rs-desconto" id="produto-desconto" hidden></span>
           </div>
           <p class="text-secondary small mb-2" id="produto-parcelas"></p>
+          <p class="rs-cashback-aviso d-inline-block mb-3" id="produto-cashback" hidden></p>
           <p class="rs-vendidos small mb-3" id="produto-vendidos" hidden></p>
 
           <div class="rs-oferta-box mb-4" id="produto-oferta" hidden>
@@ -133,14 +134,10 @@
         </ul>
         <div class="tab-content pt-4">
           <div class="tab-pane fade show active" id="painel-descricao" role="tabpanel" aria-labelledby="aba-descricao" tabindex="0">
-            <div class="row g-4">
-              <div class="col-lg-7"><p class="lead fs-6" id="produto-descricao" style="line-height:1.8"></p></div>
-              <div class="col-lg-5">
-                <div class="bg-rs-cinza rounded-4 p-4">
-                  <h2 class="h5 fw-bold font-sans" style="font-family:var(--rs-fonte-texto);text-transform:none;letter-spacing:0">Detalhes</h2>
-                  <ul class="mb-0 ps-3" id="produto-detalhes"></ul>
-                </div>
-              </div>
+            <p class="lead fs-6 rs-produto-descricao" id="produto-descricao" style="line-height:1.8"></p>
+            <div class="bg-rs-cinza rounded-4 p-4 mt-4">
+              <h2 class="h5 fw-bold font-sans" style="font-family:var(--rs-fonte-texto);text-transform:none;letter-spacing:0">Detalhes</h2>
+              <ul class="mb-0 ps-3 rs-produto-detalhes" id="produto-detalhes"></ul>
             </div>
           </div>
           <div class="tab-pane fade" id="painel-faixas" role="tabpanel" aria-labelledby="aba-faixas" tabindex="0">
