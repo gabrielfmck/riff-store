@@ -7,7 +7,7 @@
 const express = require('express');
 const db = require('../banco/conexao');
 const { texto } = require('../utils/validacao');
-const { formatarLista, rankingVendas, MAIS_VENDIDOS, PRECO_VIGENTE_SQL } = require('../utils/catalogo');
+const { formatarLista, rankingVendas, MAIS_VENDIDOS, PRECO_VIGENTE_SQL, campanhasAtivas } = require('../utils/catalogo');
 const { exigirLogin } = require('../middlewares/autenticacao');
 const { limiteAviseMe } = require('../middlewares/limites');
 const { emailValido } = require('../utils/validacao');
@@ -196,6 +196,13 @@ router.get('/kits', async (req, res) => {
     return { id: k.id, nome: k.nome, slug: k.slug, descricao: k.descricao, imagem: k.imagem, preco, valor,
       economia: Math.round((valor - preco) * 100) / 100, disponivel: lista.every(p => p.estoque > 0), itens: lista };
   }).filter(k => k && k.economia > 0));
+});
+
+// GET /api/campanha-destaque -> campanha que vale para toda a loja agora (ex.: Black Friday), ou null.
+// Enquanto ela dura, o site inteiro muda de visual (faixa no topo, selos e preços em destaque).
+router.get('/campanha-destaque', async (req, res) => {
+  const geral = (await campanhasAtivas(db)).filter(c => c.alvo === 'todos').sort((a, b) => b.percentual - a.percentual)[0];
+  res.json(geral ? { nome: geral.nome, slug: geral.slug, selo: geral.selo || geral.nome, percentual: geral.percentual, fim: geral.fim } : null);
 });
 
 // GET /api/campanhas/:slug -> dados da campanha, só enquanto ela estiver valendo.

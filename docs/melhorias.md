@@ -847,3 +847,31 @@ Nenhuma mudança.
 | Configuração | `cashback_percentual` (padrão 5) |
 | Dados iniciais | O cliente de teste começa com o cashback de dois pedidos entregues |
 | Migração | Bancos existentes recebem a tabela, as colunas e a configuração ao iniciar o servidor; pedidos antigos não geram cashback retroativo |
+
+---
+
+## Fase 18: Visual de campanha (Black Friday)
+
+**Funcionalidades**
+
+- Enquanto uma campanha vale para toda a loja (alvo "todos", como a Black Friday), o site inteiro muda de visual, em preto e amarelo:
+  - faixa no topo, no lugar dos avisos, com o nome da campanha, o percentual, contagem regressiva e link para as ofertas;
+  - o link "Promoções" do menu vira o link da campanha, em destaque;
+  - banner da página inicial com destaque, botão e contagem em amarelo;
+  - cards com o selo do desconto maior, selo da campanha em amarelo, preço em vermelho e maior, e "Economize" em amarelo;
+  - página do produto, visualização rápida e página da campanha com as mesmas cores.
+- O tema liga e desliga sozinho, pelas datas da campanha cadastrada no painel; quando a contagem zera, a página volta ao visual normal.
+- A última resposta fica na sessão do navegador, para a página seguinte já abrir com o tema, sem piscar.
+- O painel administrativo não muda de visual.
+
+**Arquivos**
+
+- Alterados:
+  - `src/rotas/produtos.js` (rota `GET /api/campanha-destaque`)
+  - `public/js/compartilhado/app.js` e `public/js/paginas/home.js`
+  - `public/css/style.css` (bloco "Tema de campanha" no fim do arquivo)
+
+**Banco**
+
+Nenhuma mudança.
+

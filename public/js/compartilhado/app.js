@@ -1360,9 +1360,59 @@
     });
   }
 
+  // ------------------------------------------------------------------ Tema de campanha (ex.: Black Friday)
+  // Enquanto uma campanha vale para toda a loja, o site ganha um visual próprio: faixa com
+  // contagem regressiva no topo, link da campanha no menu e selos e preços em destaque (CSS em
+  // html.rs-campanha-ativa). A última resposta fica na sessão do navegador para a página
+  // seguinte já abrir com o tema, sem piscar; o servidor é consultado de novo a cada página.
+  const CHAVE_CAMPANHA = 'riff_campanha';
+  const campanhaValida = c => !!c && new Date(c.fim).getTime() > Date.now();
+  let relogioCampanha;
+  try {
+    if (campanhaValida(JSON.parse(sessionStorage.getItem(CHAVE_CAMPANHA)))) document.documentElement.classList.add('rs-campanha-ativa');
+  } catch (e) { /* sem acesso ao armazenamento: o tema entra quando a API responder */ }
+
+  function aplicarCampanha(c) {
+    const ativa = campanhaValida(c);
+    document.documentElement.classList.toggle('rs-campanha-ativa', ativa);
+    try { ativa ? sessionStorage.setItem(CHAVE_CAMPANHA, JSON.stringify(c)) : sessionStorage.removeItem(CHAVE_CAMPANHA); } catch (e) { /* ignora */ }
+    clearInterval(relogioCampanha);
+    $('.rs-campanha-faixa').remove();
+    const $linkMenu = $('#rs-menu .nav-link[data-campanha], #rs-menu .nav-link[href="produtos.html?promocao=1"]').first();
+    if (!ativa) {
+      $linkMenu.filter('[data-campanha]').removeAttr('data-campanha').removeClass('rs-nav-campanha').attr('href', 'produtos.html?promocao=1').text('Promoções');
+      $(document).trigger('layout:alterado');
+      return;
+    }
+    const link = `campanha.html?slug=${encodeURIComponent(c.slug)}`;
+    const percentual = String(c.percentual).replace('.', ',');
+    $(`<a class="rs-campanha-faixa" href="${link}" aria-label="${esc(c.nome)}: ${percentual}% de desconto em toda a loja. Ver ofertas">
+        <span class="nome"><i class="bi bi-lightning-charge-fill" aria-hidden="true"></i> ${esc(c.selo)}</span>
+        <span class="oferta"><strong>${percentual}% OFF</strong><span class="alcance"> em toda a loja</span></span>
+        <span class="relogio" aria-hidden="true"><span class="rotulo">termina em </span><span data-relogio></span></span>
+        <span class="chamada">Ver ofertas <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+      </a>`).insertBefore('#topo');
+    // O link "Promoções" do menu passa a levar à campanha.
+    $linkMenu.attr({ href: link, 'data-campanha': c.slug }).addClass('rs-nav-campanha').html(`<i class="bi bi-lightning-charge-fill me-1" aria-hidden="true"></i>${esc(c.selo)}`);
+    const tique = () => {
+      const t = partesTempo(c.fim);
+      if (t.ms <= 0) { aplicarCampanha(null); return; }
+      $('.rs-campanha-faixa [data-relogio]').text(`${t.dias > 0 ? `${t.dias}d ` : ''}${dois(t.horas)}:${dois(t.minutos)}:${dois(t.segundos)}`);
+    };
+    relogioCampanha = setInterval(tique, 1000);
+    tique();
+    // A faixa muda a altura do topo: a página inicial recalcula a altura do banner.
+    $(document).trigger('layout:alterado');
+  }
+  function iniciarCampanha() {
+    if (!$('#topo').length || document.body.dataset.pagina === 'admin') { document.documentElement.classList.remove('rs-campanha-ativa'); return; }
+    api('GET', '/api/campanha-destaque').then(aplicarCampanha).catch(() => aplicarCampanha(null));
+  }
+
   // ------------------------------------------------------------------ Inicialização
   $(function () {
     if ($('#topo').length) montarCabecalho();
+    iniciarCampanha();
     if ($('#rodape').length) montarRodape();
     aplicarFotos();
     revelarAoRolar();
