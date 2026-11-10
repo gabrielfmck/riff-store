@@ -139,6 +139,13 @@
         <form class="rs-painel rs-etapa" data-etapa="3" novalidate hidden>
           <h2>Pagamento</h2>
           <p class="small text-secondary d-flex gap-2 align-items-center"><i class="bi bi-shield-lock-fill text-success"></i> Ambiente de demonstração: nenhum valor é cobrado e os dados do cartão não são enviados.</p>
+          <!-- Saldo de cashback: aparece só para quem tem saldo; o valor é calculado pelo servidor. -->
+          <div class="rs-cashback-usar mb-3" id="bloco-cashback" hidden>
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" role="switch" id="usar-cashback">
+              <label class="form-check-label" for="usar-cashback"><strong>Usar meu saldo de cashback</strong><small class="d-block text-secondary" id="cashback-saldo-texto"></small></label>
+            </div>
+          </div>
           <fieldset class="rs-pagamento d-grid gap-2 mb-3">
             <legend class="form-label">Forma de pagamento</legend>
             <input type="radio" class="btn-check" name="pagamento" id="pg-pix" value="pix" checked>
@@ -225,8 +232,10 @@
           <div class="rs-resumo-linha rs-resumo-desconto" id="linha-desconto" hidden><span>Desconto (<span id="desconto-cupom"></span>)</span><strong id="desconto"></strong></div>
           <div class="rs-resumo-linha"><span>Frete <span class="small text-secondary" id="frete-destino"></span></span><strong id="frete"></strong></div>
           <div class="rs-resumo-linha rs-resumo-desconto" id="linha-pix" hidden><span>Desconto Pix (<span id="pix-percentual"></span>%)</span><strong id="desconto-pix"></strong></div>
+          <div class="rs-resumo-linha rs-resumo-desconto" id="linha-cashback" hidden><span>Saldo de cashback</span><strong id="cashback-usado"></strong></div>
           <div class="rs-resumo-linha" id="linha-juros" hidden><span>Juros do parcelamento</span><strong id="juros"></strong></div>
           <div class="rs-resumo-linha rs-resumo-total"><span>Total</span><span id="total"></span></div>
+          <p class="rs-cashback-aviso mt-2 mb-2" id="cashback-ganho" hidden></p>
           <p class="small text-secondary mb-0" id="resumo-prazo" aria-live="polite"></p>
           <p class="small text-danger mb-0" id="resumo-avisos" role="status"></p>
         </aside>

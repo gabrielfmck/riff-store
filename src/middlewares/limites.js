@@ -38,4 +38,21 @@ const limiteAviseMe = limitador(15, QUINZE_MINUTOS,
 const limiteRastreio = limitador(20, QUINZE_MINUTOS,
   'Muitas consultas de rastreio em pouco tempo. Aguarde alguns minutos e tente de novo.');
 
-module.exports = { limiteLogin, limiteCadastro, limiteRecuperacao, limiteAviseMe, limiteRastreio };
+// Fale conosco e newsletter: formulários públicos que gravam no banco.
+const limiteContato = limitador(5, QUINZE_MINUTOS,
+  'Muitas mensagens enviadas em pouco tempo. Aguarde alguns minutos e tente de novo.');
+const limiteNewsletter = limitador(10, QUINZE_MINUTOS,
+  'Muitas inscrições em pouco tempo. Aguarde alguns minutos e tente de novo.');
+
+// Cupons: evita descobrir códigos por tentativa e erro no campo de cupom.
+const limiteCupom = limitador(20, QUINZE_MINUTOS,
+  'Muitas tentativas de cupom. Aguarde alguns minutos e tente de novo.');
+// O cálculo do carrinho também confere o cupom. Ele roda a cada mudança no carrinho, então
+// o limite é mais alto e só conta as requisições que trazem um código.
+const limiteCupomNoCarrinho = limitador(150, QUINZE_MINUTOS,
+  'Muitas tentativas de cupom. Aguarde alguns minutos e tente de novo.', { skip: req => !(req.body && req.body.cupom) });
+
+module.exports = {
+  limiteLogin, limiteCadastro, limiteRecuperacao, limiteAviseMe, limiteRastreio,
+  limiteContato, limiteNewsletter, limiteCupom, limiteCupomNoCarrinho
+};

@@ -57,6 +57,9 @@ $(function () {
       } else if (b.decoracao === 'oferta' && maior) {
         const img = maior.galeria.find(g => g.includes('/capas/')) || maior.imagem;
         lateral = `<div class="col-lg-6 d-none d-lg-block"><a class="rs-hero-oferta-produto" href="produto.html?slug=${encodeURIComponent(maior.slug)}"><img src="${esc(img)}" class="rs-oferta-hero-img" alt="Em oferta: ${esc(maior.nome)}" width="460" height="460"></a></div>`;
+      } else if (b.imagem_lateral) {
+        // Imagem escolhida no painel: ilustra o texto ao lado, por isso fica fora da leitura de tela.
+        lateral = `<div class="col-lg-6 d-none d-lg-block"><img src="${esc(b.imagem_lateral)}" class="rs-hero-lateral-img rs-anima" alt="" width="760" height="760"></div>`;
       }
       const contagem = (b.decoracao === 'oferta' && maior) || (b.decoracao === 'campanha' && b.campanha_fim)
         ? `<p class="small text-white-50 mb-1 rs-anima">${b.decoracao === 'campanha' ? 'Termina em:' : 'A próxima oferta termina em:'}</p><div class="rs-anima mb-4" data-contagem-banner="${esc(b.decoracao === 'campanha' ? b.campanha_fim : ofertas[0].promocaoFim)}"></div>`
@@ -123,7 +126,7 @@ $(function () {
         <a class="rs-cat" href="produtos.html?categoria=${esc(c.slug)}">
           <span class="rs-cat-bg" data-bg-foto="${foto}" style="background-image:url('${reserva}')"></span>
           <div class="rs-cat-info">
-            <span>${esc(frase)} · ${c.total} produtos</span>
+            <span class="rs-cat-rotulo"><span class="rs-cat-frase">${esc(frase)} · </span>${c.total} produtos</span>
             <h3>${esc(c.nome)}</h3>
             <span class="rs-cat-cta">Ver categoria <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
           </div>
@@ -157,7 +160,10 @@ $(function () {
     const margemFaixa = parseFloat(window.getComputedStyle(faixa).marginTop) || 0;
     // A margem negativa sobrepõe a faixa; arredondar para cima evita expor o fundo branco abaixo dela.
     const alturaMinima = window.innerWidth < 768 ? 0 : 420;
-    const altura = Math.max(alturaMinima, Math.ceil(alturaTela - topo - alturaFaixa - margemFaixa));
+    const ateAFaixa = Math.ceil(alturaTela - topo - alturaFaixa - margemFaixa);
+    const altura = window.innerWidth < 768
+      ? Math.min(ateAFaixa, Math.max(420, Math.round(alturaTela * 0.7)))
+      : Math.max(alturaMinima, ateAFaixa);
     hero.style.setProperty('--rs-hero-altura', `${altura}px`);
   }
   function agendarHero(forcar = false) {
@@ -173,7 +179,7 @@ $(function () {
   // ------------------------------------------------------------------ Faixa de bandas
   // Conteúdo duplicado para o laço contínuo. Bandas com logo incluído em img/bandas/ aparecem com o logo.
   const LOGOS_BANDAS = ['ac-dc', 'guns-n-roses', 'iron-maiden', 'led-zeppelin', 'legiao-urbana', 'metallica',
-    'nirvana', 'queen', 'ramones', 'rolling-stones', 'sepultura'];
+    'nirvana', 'queen', 'ramones', 'rolling-stones', 'sepultura', 'slipknot'];
   const slugBanda = nome => nome.normalize('NFD').replace(/[̀-ͯ']/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   api('GET', '/api/bandas').then(bandas => {
     const bandasDaFaixa = bandas.filter(b => slugBanda(b.nome) !== 'pink-floyd');
@@ -209,7 +215,7 @@ $(function () {
 
   // ------------------------------------------------------------------ Lançamentos
   esqueletos($('#rs-novos'), 4);
-  api('GET', '/api/produtos', { novos: 1, ordem: 'novos', limite: 4 }).then(r => grade($('#rs-novos'), r.produtos));
+  api('GET', '/api/produtos', { ordem: 'novos', limite: 4 }).then(r => grade($('#rs-novos'), r.produtos));
 
   // ------------------------------------------------------------------ Ofertas com contagem regressiva
   esqueletos($('#rs-ofertas'), 4);
@@ -251,7 +257,7 @@ $(function () {
           <div class="rs-kit-itens">${itensDoKit(k)}</div>
           <p class="mt-auto mb-2"><span class="rs-preco-de">separados <s>${moeda(k.valor)}</s></span><br><strong class="fs-4">${moeda(k.preco)}</strong> <span class="rs-economia">Economize ${moeda(k.economia)}</span></p>
           ${k.disponivel
-            ? `<button type="button" class="btn btn-rs-sec w-100" data-adicionar-conjunto="${k.id}"><i class="bi bi-box2-heart me-2" aria-hidden="true"></i>Adicionar o kit</button>`
+            ? `<button type="button" class="btn btn-rs-escuro w-100" data-adicionar-conjunto="${k.id}"><i class="bi bi-box2-heart me-2" aria-hidden="true"></i>Adicionar o kit</button>`
             : '<p class="small text-secondary mb-0">Um dos itens está esgotado no momento.</p>'}
         </article>
       </div>`).join(''));

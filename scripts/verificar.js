@@ -65,6 +65,10 @@ async function main() {
   conferir('Carrinho fora dos buscadores', (await chamar('GET', '/carrinho.html')).texto.includes('content="noindex"'));
   const foto = await fetch(`${BASE}/img/fotos/show-holofote.jpg`, { headers: { Accept: 'image/webp,*/*' } });
   await foto.arrayBuffer();
+  const estilos = await fetch(`${BASE}/css/style.css`, { headers: { 'Accept-Encoding': 'gzip' } });
+  conferir('CSS compactado (gzip)', estilos.headers.get('content-encoding') === 'gzip');
+  const biblioteca = await fetch(`${BASE}/vendor/jquery/jquery.min.js`);
+  conferir('Bibliotecas de vendor/ com cache longo', /max-age=2592000/.test(biblioteca.headers.get('cache-control') || ''));
   conferir('Fotos entregues em WebP quando o navegador aceita', foto.status === 200 && foto.headers.get('content-type') === 'image/webp');
 
   conferir('Configurações da loja', (await chamar('GET', '/api/configuracoes')).status === 200);

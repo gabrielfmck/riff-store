@@ -58,6 +58,7 @@ Wikipedia e Wikimedia Commons; marcas registradas de seus donos.
 - `ramones.png`: <https://en.wikipedia.org/wiki/File%3ARamones-logo.svg>
 - `rolling-stones.png`: <https://en.wikipedia.org/wiki/File%3AThe_Rolling_Stones'_logo.svg>
 - `sepultura.png`: <https://en.wikipedia.org/wiki/File%3ASepultura_logo.png>
+- `slipknot.png`: <https://commons.wikimedia.org/wiki/File:Slipknot_logo.svg>
 
 ## Capas dos álbuns
 
@@ -66,6 +67,7 @@ Imagens principais dos artigos da Wikipedia, usadas apenas para fins acadêmicos
 ## Arquivos próprios do projeto
 
 - `site/mao-chifrada.svg`, `site/favicon.svg` e `site/sem-imagem.svg`: desenhos da Riff Store.
+- `fotos/banner-slipknot-produtos.webp`: montagem da Riff Store com as fotos dos três produtos do Slipknot, usada ao lado do texto do banner.
 - `fotos/disco-banner.webp`: disco do banner da página inicial (origem a confirmar pela equipe).
 - `pagamentos/*.svg`: símbolos das formas de pagamento, usados apenas para indicar as opções aceitas; as marcas pertencem aos seus donos.
 - `selos/*.svg`: selos próprios e fictícios de compra segura, criados para a loja (não representam certificadoras reais).

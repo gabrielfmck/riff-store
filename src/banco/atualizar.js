@@ -5,6 +5,7 @@
  */
 // Atualiza bancos importados com uma versão anterior do database/riff_store.sql,
 // sem apagar dados. Roda ao iniciar o servidor:
+//  - acrescenta os produtos da banda Slipknot, se ainda não existirem;
 //  - cria a tabela da newsletter e as colunas de cupom/desconto dos pedidos, se faltarem;
 //  - cria os índices, tabelas e colunas acrescentados em cada fase de melhorias (docs/melhorias.md);
 //  - troca as imagens .svg (ilustrações removidas) pelas fotos reais dos produtos do catálogo,
@@ -72,6 +73,40 @@ async function atualizarBanco() {
     await pool.query(`ALTER TABLE itens_pedido ADD COLUMN variacao_id INT NULL AFTER produto_id,
       ADD CONSTRAINT fk_item_variacao FOREIGN KEY (variacao_id) REFERENCES produto_variacoes(id) ON DELETE SET NULL`);
   }
+  // Banda Slipknot: os três produtos e o banner entram em bancos já instalados uma única vez.
+  // A marca em configuracoes impede recriar o que o administrador excluir depois pelo painel.
+  // Os produtos ficam antes da divisão por tamanho, para a camiseta receber P, M, G e GG logo abaixo.
+  const [[cargaSlipknot]] = await pool.query("SELECT valor FROM configuracoes WHERE chave = 'carga_slipknot'");
+  const carregarSlipknot = !cargaSlipknot;
+  const slipknot = [
+    ['camisetas', 'Camiseta Slipknot – Iowa', 'camiseta-slipknot-iowa',
+      'Camiseta preta com a capa de Iowa (2001), o segundo e mais pesado disco do Slipknot, estampada no peito. Para quem não tem medo de roda punk.',
+      'Malha 100% algodão fio 30.1 penteado\nEstampa da capa em silk-screen de alta definição\nGola careca com ribana reforçada\nLavar do avesso, em água fria',
+      null, null, 99.90, 24, 1, 'img/fotos/capas/camiseta-slipknot-iowa.jpg,img/fotos/camisetas-arara.jpg', 1],
+    ['vinil', 'Disco de Vinil Slipknot – Slipknot', 'vinil-slipknot-1999',
+      'A estreia de 1999 que apresentou os nove mascarados de Iowa ao mundo, com "Wait and Bleed" e "Spit It Out". Reedição em LP de 180 gramas.',
+      'LP 180 g, 33 1/3 RPM\nEncarte com letras\nLançamento original: 1999',
+      '742617000027\n(sic)\nEyeless\nWait and Bleed\nSurfacing\nSpit It Out\nTattered & Torn\nMe Inside\nLiberate\nProsthetics\nNo Life\nDiluted\nOnly One\nScissors',
+      1999, 199.90, 7, 0, 'img/fotos/capas/vinil-slipknot-1999.jpg,img/fotos/toca-discos-agulha.jpg', 0],
+    ['posteres', 'Pôster Slipknot – Vol. 3: (The Subliminal Verses)', 'poster-slipknot-vol-3',
+      'Pôster com a capa de Vol. 3: (The Subliminal Verses) (2004), o disco de "Duality" e "Before I Forget". Ótimo para quadros e estúdios.',
+      'Tamanho A2 (42 x 59,4 cm)\nPapel couché 180 g, fosco\nEnviado em tubo rígido',
+      null, null, 39.90, 18, 0, 'img/fotos/capas/poster-slipknot-vol-3.jpg,img/fotos/posteres-parede.jpg', 0]
+  ];
+  let novosSlipknot = 0;
+  for (const [categoria, nome, slug, descricao, detalhes, faixas, ano, preco, estoque, temTamanhos, galeria, destaque] of (carregarSlipknot ? slipknot : [])) {
+    // INSERT ... SELECT só grava quando a categoria existe e o slug ainda não está no catálogo.
+    const [r] = await pool.query(
+      `INSERT INTO produtos (categoria_id, nome, slug, banda, descricao, detalhes, faixas, ano, preco, estoque, tem_tamanhos, imagem, galeria, destaque)
+       SELECT c.id, ?, ?, 'Slipknot', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+         FROM categorias c
+        WHERE c.slug = ? AND NOT EXISTS (SELECT 1 FROM produtos p WHERE p.slug = ?)`,
+      [nome, slug, descricao, detalhes, faixas, ano, preco, estoque, temTamanhos, `img/fotos/produtos/${slug}.jpg`, galeria, destaque, categoria, slug]
+    );
+    novosSlipknot += r.affectedRows;
+  }
+  if (novosSlipknot) console.log(`Banda Slipknot adicionada ao catálogo (${novosSlipknot} produtos).`);
+
   // Vestuário sem tamanhos cadastrados: divide o estoque atual entre P, M, G e GG
   // (o resto vai primeiro para M, depois G e P). A soma continua igual a produtos.estoque.
   const [divididos] = await pool.query(
@@ -165,6 +200,14 @@ async function atualizarBanco() {
   );
   if (!tipoStatus.tipo.includes("'cancelado'")) {
     await pool.query("ALTER TABLE pedidos MODIFY status ENUM('recebido', 'em_separacao', 'enviado', 'entregue', 'cancelado') NOT NULL DEFAULT 'recebido'");
+  }
+  // Cancelamento pelo cliente: o pagamento fica "cancelado" (nada foi pago) ou "estornado" (já estava pago).
+  const [[tipoSituacao]] = await pool.query(
+    `SELECT column_type AS tipo FROM information_schema.columns
+      WHERE table_schema = DATABASE() AND table_name = 'pedidos' AND column_name = 'situacao_pagamento'`
+  );
+  if (!tipoSituacao.tipo.includes("'estornado'")) {
+    await pool.query("ALTER TABLE pedidos MODIFY situacao_pagamento ENUM('pendente', 'aprovado', 'expirado', 'cancelado', 'estornado') NOT NULL DEFAULT 'aprovado'");
   }
   await garantirIndice('pedidos', 'idx_pedidos_pagamento', 'situacao_pagamento, pagamento_expira_em');
   await pool.query(`CREATE TABLE IF NOT EXISTS enderecos (
@@ -377,6 +420,27 @@ async function atualizarBanco() {
       [bf ? bf.id : null]
     );
   }
+  // Imagem opcional ao lado do texto do banner (telas grandes).
+  if (!(await colunaExiste('banners', 'imagem_lateral'))) {
+    await pool.query('ALTER TABLE banners ADD COLUMN imagem_lateral VARCHAR(255) NULL AFTER imagem_alt');
+  }
+  // A primeira versão do banner do Slipknot usava uma foto de fundo que foi substituída:
+  // quem recebeu aquela versão passa para o fundo atual e ganha a imagem ao lado do texto.
+  await pool.query(
+    `UPDATE banners
+        SET imagem = 'img/fotos/show-palco-vermelho.jpg', imagem_alt = 'Palco de show com luzes vermelhas',
+            imagem_lateral = 'img/fotos/banner-slipknot-produtos.webp'
+      WHERE imagem = 'img/fotos/banner-slipknot.jpg'`
+  );
+  // Banner do Slipknot no carrossel da página inicial, junto com a carga dos produtos (acima).
+  if (carregarSlipknot) {
+    await pool.query(
+      `INSERT INTO banners (kicker, titulo, subtitulo, imagem, imagem_alt, imagem_lateral, cta_texto, cta_link, cta2_texto, cta2_link, decoracao, campanha_id, ordem)
+       SELECT 'Novidade na loja', '**Slipknot** chegou à Riff Store.', 'A camiseta de Iowa, o vinil de estreia de 1999 e o pôster de Vol. 3 já estão no catálogo.', 'img/fotos/show-palco-vermelho.jpg', 'Palco de show com luzes vermelhas', 'img/fotos/banner-slipknot-produtos.webp', 'Ver produtos do Slipknot', 'produtos.html?bandas=Slipknot', 'Todos os lançamentos', 'produtos.html?ordem=novos', 'nenhuma', NULL, 1
+         FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM banners WHERE cta_link = 'produtos.html?bandas=Slipknot')`
+    );
+    await pool.query("INSERT IGNORE INTO configuracoes (chave, valor) VALUES ('carga_slipknot', '1')");
+  }
   // Exemplo de "Compre o visual", se ainda não houver nenhum.
   const [[{ visuais }]] = await pool.query("SELECT COUNT(*) AS visuais FROM kits WHERE tipo = 'visual'");
   if (!visuais) {
@@ -412,6 +476,24 @@ async function atualizarBanco() {
   const { gerarCodigoRastreio } = require('../utils/historico');
   const [semCodigo] = await pool.query("SELECT id FROM pedidos WHERE status IN ('enviado', 'entregue') AND codigo_rastreio IS NULL");
   for (const { id } of semCodigo) await pool.query('UPDATE pedidos SET codigo_rastreio = ? WHERE id = ?', [gerarCodigoRastreio(id), id]);
+
+  // Cashback: extrato dos lançamentos e os valores usados e ganhos em cada pedido.
+  await pool.query(`CREATE TABLE IF NOT EXISTS cashback_movimentos (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    usuario_id  INT NOT NULL,
+    pedido_id   INT NULL,
+    tipo        ENUM('credito', 'uso', 'devolucao', 'estorno') NOT NULL,
+    valor       DECIMAL(10,2) NOT NULL,
+    criado_em   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_cashback_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+    CONSTRAINT fk_cashback_pedido  FOREIGN KEY (pedido_id)  REFERENCES pedidos(id) ON DELETE SET NULL
+  )`);
+  await garantirIndice('cashback_movimentos', 'idx_cashback_usuario', 'usuario_id, criado_em');
+  for (const coluna of ['cashback_usado', 'cashback_ganho']) {
+    if (!(await colunaExiste('pedidos', coluna))) {
+      await pool.query(`ALTER TABLE pedidos ADD COLUMN ${coluna} DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER desconto_pagamento`);
+    }
+  }
 
   // Regras de preço editáveis no painel; INSERT IGNORE preserva valores já alterados.
   const { REGRAS_PADRAO } = require('../utils/regras');

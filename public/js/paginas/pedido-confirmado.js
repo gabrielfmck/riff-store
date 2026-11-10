@@ -7,7 +7,7 @@ $(function () {
   const { api, esc, moeda, dataHora, aviso, exigirLogin, parametro, montarContagem } = RS;
   const id = parseInt(parametro('id'), 10);
   const numero = n => `#${String(n).padStart(4, '0')}`;
-  const SITUACOES = { pendente: 'Aguardando pagamento', aprovado: 'Pagamento aprovado', expirado: 'Pagamento vencido' };
+  const SITUACOES = { pendente: 'Aguardando pagamento', aprovado: 'Pagamento aprovado', expirado: 'Pagamento vencido', cancelado: 'Pagamento cancelado', estornado: 'Pagamento estornado' };
 
   function erro() {
     $('#confirmacao-carregando').remove();
@@ -54,9 +54,16 @@ $(function () {
       (Number(v.descontoPromocoes) > 0 ? linha(`Promoções${v.promocoes ? `<br><small class="text-secondary fw-normal">${esc(v.promocoes)}</small>` : ''}`, `- ${moeda(v.descontoPromocoes)}`, 'rs-resumo-desconto') : '') +
       (Number(v.desconto) > 0 ? linha(`Cupom ${esc(v.cupom)}`, `- ${moeda(v.desconto)}`, 'rs-resumo-desconto') : '') +
       (Number(v.descontoPagamento) > 0 ? linha('Desconto Pix', `- ${moeda(v.descontoPagamento)}`, 'rs-resumo-desconto') : '') +
+      (Number(v.cashbackUsado) > 0 ? linha('Saldo de cashback', `- ${moeda(v.cashbackUsado)}`, 'rs-resumo-desconto') : '') +
       linha('Frete', Number(v.frete) ? moeda(v.frete) : '<span class="text-success">Grátis</span>') +
       (Number(v.juros) > 0 ? linha('Juros do parcelamento', moeda(v.juros)) : '') +
-      `<div class="rs-resumo-linha rs-resumo-total"><span>Total</span><span>${moeda(v.total)}</span></div>`);
+      `<div class="rs-resumo-linha rs-resumo-total"><span>Total</span><span>${moeda(v.total)}</span></div>` +
+      // O cashback entra no saldo quando o pagamento é aprovado; pedido cancelado não gera cashback.
+      (Number(v.cashbackGanho) > 0 && !cancelado
+        ? `<p class="rs-cashback-aviso mt-3 mb-0"><i class="bi bi-cash-coin" aria-hidden="true"></i> ${pg.situacao === 'aprovado'
+          ? `Você ganhou <strong>${moeda(v.cashbackGanho)}</strong> de cashback. <a href="conta.html#cashback">Ver saldo</a>`
+          : `Você ganha <strong>${moeda(v.cashbackGanho)}</strong> de cashback quando o pagamento for confirmado.`}</p>`
+        : ''));
     const e = p.entrega;
     $('#confirmacao-entrega').html(`${esc(p.cliente.nome)}<br>${esc(e.endereco)}, ${esc(e.numero)}${e.complemento ? ` – ${esc(e.complemento)}` : ''}<br>
       ${esc(e.bairro)} – ${esc(e.cidade)}/${esc(e.uf)} · CEP ${esc(e.cep)}${e.prazoMax ? `<br><span class="text-secondary">Prazo: ${e.prazoMin} a ${e.prazoMax} dias úteis após a confirmação do pagamento.</span>` : ''}`);
@@ -71,6 +78,13 @@ $(function () {
     const total = moeda(p.valores.total);
     if (pg.situacao === 'expirado') {
       return `<p class="mb-2">O prazo para pagar ${pg.forma === 'pix' ? 'o Pix' : 'o boleto'} terminou, então o pedido foi cancelado e os itens voltaram ao estoque.</p>
+        <a href="produtos.html" class="btn btn-rs-sec btn-sm">Fazer um novo pedido</a>`;
+    }
+    // Pedido cancelado pelo cliente: nada foi pago ("cancelado") ou o valor volta ("estornado").
+    if (pg.situacao === 'cancelado' || pg.situacao === 'estornado') {
+      return `<p class="mb-2">${pg.situacao === 'estornado'
+        ? `Você cancelou este pedido. O valor de <strong>${total}</strong> será estornado (simulação) e os itens voltaram ao estoque.`
+        : 'Você cancelou este pedido antes do pagamento. Nenhum valor foi cobrado e os itens voltaram ao estoque.'}</p>
         <a href="produtos.html" class="btn btn-rs-sec btn-sm">Fazer um novo pedido</a>`;
     }
     if (pg.situacao === 'aprovado') {
@@ -121,7 +135,10 @@ $(function () {
   function passos(p) {
     const pago = p.pagamento.situacao === 'aprovado';
     if (p.status === 'cancelado') {
-      return [['Pedido registrado', true], ['Pagamento não confirmado no prazo', true], ['Pedido cancelado e itens devolvidos ao estoque', true]];
+      const motivo = p.pagamento.situacao === 'estornado' ? 'Cancelamento pedido por você, com estorno do valor pago (simulação)'
+        : p.pagamento.situacao === 'cancelado' ? 'Cancelamento pedido por você antes do pagamento'
+          : 'Pagamento não confirmado no prazo';
+      return [['Pedido registrado', true], [motivo, true], ['Pedido cancelado e itens devolvidos ao estoque', true]];
     }
     return [
       ['Pedido registrado', true],

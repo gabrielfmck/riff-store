@@ -656,3 +656,194 @@ Sem mudanças nesta fase.
 **Banco**
 
 Nenhuma mudança.
+
+---
+
+## Fase 13: Desempenho de entrega, testes, limites e cancelamento pelo cliente
+
+**Funcionalidades**
+
+- Compactação e cache:
+  - respostas de texto (HTML, CSS, JavaScript e JSON) saem compactadas; os cinco arquivos de estilo e script da página inicial mais o HTML caíram de 594 KB para 132 KB;
+  - `vendor/` (bibliotecas e fontes) fica 30 dias no cache do navegador e as imagens, 1 dia;
+  - páginas, estilos e scripts da loja usam `no-cache`: o navegador confere o ETag a cada visita e só baixa de novo o que mudou.
+- Testes automatizados (`npm test`, sem servidor nem MySQL):
+  - 58 testes do motor de preços, kits e desconto progressivo, cupons, parcelas, Pix, boleto, cartão, validações e cancelamento;
+  - `testes/apoio/banco-falso.js` responde às consultas em memória e acusa qualquer consulta não prevista.
+- Limites de tentativas nos formulários públicos que faltavam:
+  - Fale conosco (5), newsletter (10) e validação de cupom (20) a cada 15 minutos;
+  - o cálculo do carrinho só conta as requisições que trazem um código de cupom (150 a cada 15 minutos).
+- Cancelamento pelo cliente:
+  - botão "Cancelar pedido" em Minha conta para pedidos recebidos ou em separação, com confirmação;
+  - os itens voltam ao estoque (produto e tamanho), o cancelamento entra no histórico e o cupom usado é liberado;
+  - o pagamento fica como "cancelado" (nada foi pago) ou "estornado" (já estava aprovado; simulação);
+  - a linha do tempo, a página do pedido, o rastreio e o painel mostram o motivo do cancelamento;
+  - Termos de uso e Trocas e devoluções explicam a regra.
+- Pix ou boleto vencido passa a liberar o cupom usado no pedido, como no cancelamento pelo cliente.
+- Correção: a linha digitável do boleto tinha 46 dígitos; o campo livre foi completado e ela passou a ter os 47 do padrão.
+
+**Arquivos**
+
+- Novos:
+  - `src/utils/cancelamento.js`
+  - `testes/*.test.js` e `testes/apoio/banco-falso.js`
+- Alterados:
+  - `server.js`
+  - `src/middlewares/limites.js`
+  - `src/rotas/pedidos.js`, `site.js`, `carrinho.js` e `relatorios.js`
+  - `src/utils/pagamentos.js`
+  - `src/banco/atualizar.js`
+  - `public/js/compartilhado/app.js`
+  - `public/js/paginas/conta.js`, `pedido-confirmado.js` e `admin.js`
+  - `public/css/style.css`
+  - `public/termos.html` e `public/trocas.html`
+  - `scripts/verificar.js`
+  - `package.json` (dependência `compression` e comando `test`)
+  - `README.md`
+
+**Banco**
+
+| Mudança | Detalhe |
+| --- | --- |
+| Coluna `pedidos.situacao_pagamento` | O `ENUM` ganhou `cancelado` e `estornado`; bancos existentes são atualizados ao iniciar o servidor |
+
+---
+
+## Fase 14: Banda Slipknot
+
+**Funcionalidades**
+
+- Três produtos novos da banda Slipknot: Camiseta Slipknot – Iowa, Disco de Vinil Slipknot – Slipknot e Pôster Slipknot – Vol. 3: (The Subliminal Verses).
+- A banda aparece no menu de bandas, no filtro do catálogo e na faixa da página inicial, com o logo.
+- Fotos de produto montadas no mesmo padrão das demais (900 x 900, em JPG e WebP), com a capa de cada álbum na galeria.
+
+**Arquivos**
+
+- Novos:
+  - `public/img/bandas/slipknot.png`
+  - `public/img/fotos/produtos/` e `public/img/fotos/capas/`: `camiseta-slipknot-iowa`, `vinil-slipknot-1999` e `poster-slipknot-vol-3` (`.jpg` e `.webp`)
+- Alterados:
+  - `database/riff_store.sql`
+  - `src/banco/atualizar.js`
+  - `public/js/paginas/home.js`
+  - `public/css/style.css`
+  - `public/img/CREDITOS.md`
+  - `README.md`
+
+**Banco**
+
+| Mudança | Detalhe |
+| --- | --- |
+| Dados iniciais | Produtos 32 a 34 em `produtos`; a camiseta recebe os tamanhos P, M, G e GG |
+| Migração | Bancos existentes recebem os três produtos ao iniciar o servidor, uma única vez (conferência pelo slug) |
+
+---
+
+## Fase 15: Banner do Slipknot e imagem ao lado do texto
+
+**Funcionalidades**
+
+- Banner "Slipknot chegou à Riff Store." no carrossel da página inicial, com botões para os produtos da banda e para os lançamentos.
+- Imagem opcional ao lado do texto do banner:
+  - novo campo "Imagem ao lado do texto" no cadastro de banners do painel, com o mesmo seletor de imagens;
+  - aparece só em telas grandes; em celulares e tablets o banner mostra o fundo e o texto, sem nada atrás das letras;
+  - não é usada nos banners com decoração de disco ou de oferta, que já ocupam esse espaço.
+- O banner e os produtos do Slipknot entram em bancos existentes uma única vez (marca `carga_slipknot` em `configuracoes`): o que o administrador excluir pelo painel não volta ao reiniciar o servidor.
+
+**Arquivos**
+
+- Novos:
+  - `public/img/fotos/banner-slipknot-produtos.webp`
+- Alterados:
+  - `database/riff_store.sql`
+  - `src/banco/atualizar.js`
+  - `src/rotas/site.js` e `src/rotas/admin.js`
+  - `public/js/paginas/home.js` e `public/js/paginas/admin.js`
+  - `public/admin.html`
+  - `public/css/style.css`
+  - `public/img/CREDITOS.md`
+
+**Banco**
+
+| Mudança | Detalhe |
+| --- | --- |
+| Coluna `banners.imagem_lateral` | `VARCHAR(255) NULL`; bancos existentes recebem a coluna ao iniciar o servidor |
+| Dados iniciais | Banner do Slipknot em `banners` e a marca `carga_slipknot` em `configuracoes` |
+
+---
+
+## Fase 16: Acabamento visual
+
+**Funcionalidades**
+
+- Cards de produto:
+  - as fotos das camisetas ganharam o mesmo fundo cinza claro dos vinis e CDs (antes eram brancas);
+  - a linha das estrelas e o bloco de Pix e parcelas têm altura fixa: nome, preço e botão ficam alinhados na fileira.
+- Categorias: sombra mais longa atrás do texto; no celular fica só a contagem de produtos, em uma linha.
+- Ritmo da página inicial:
+  - duas seções claras seguidas não somam mais os dois espaçamentos;
+  - sem margem extra antes do rodapé;
+  - "Lançamentos" mostra sempre os quatro produtos mais recentes;
+  - a galeria deixou de repetir fotos das categorias e do "Compre o visual".
+- Celular: o banner ocupa cerca de 70% da tela, e a faixa de bandas e os benefícios aparecem sem rolar; os benefícios ficam em uma coluna, um por linha.
+- Kits: cartão sólido com faixa vermelha no topo (no lugar da borda tracejada) e botão escuro.
+- Página do produto: descrição com largura de leitura e detalhes em duas colunas, abaixo dela.
+- Carrinho: os campos de CEP e de cupom têm o mesmo tamanho.
+- Rodapé: e-mail em uma linha e selos de compra segura lado a lado.
+
+**Arquivos**
+
+- Alterados:
+  - `public/css/style.css` (bloco "Acabamento visual" no fim do arquivo)
+  - `public/js/compartilhado/app.js` e `public/js/paginas/home.js`
+  - `public/index.html`, `public/produto.html` e `public/carrinho.html`
+  - `public/img/fotos/produtos/camiseta-*.jpg` e `.webp`
+
+**Banco**
+
+Nenhuma mudança.
+
+---
+
+## Fase 17: Cashback
+
+**Funcionalidades**
+
+- Ganho: um percentual do valor pago em produtos (depois de promoções, cupom e desconto do Pix, sem o frete) volta como saldo. O padrão é 5%, editável no painel em Configurações; 0 desativa.
+- Crédito: entra quando o pagamento é aprovado (na hora, no cartão; ao confirmar, no Pix e no boleto), uma única vez por pedido.
+- Uso: na etapa de pagamento do checkout, a opção "Usar meu saldo de cashback" abate até 50% dos produtos do pedido. O frete não é pago com saldo, e o valor pago com saldo não gera novo cashback.
+- Cancelamento (pelo cliente ou por vencimento do Pix/boleto): o saldo usado volta e o cashback recebido pelo pedido é retirado.
+- Onde aparece:
+  - página do produto e carrinho: quanto a compra devolve; no carrinho, também o saldo disponível;
+  - checkout: opção de usar o saldo, linha no resumo e o ganho da compra;
+  - página do pedido: saldo usado e cashback ganho;
+  - Minha conta → Cashback: saldo e extrato dos lançamentos;
+  - Termos de uso: regras do cashback.
+- O saldo não é uma coluna: é a soma do extrato (`cashback_movimentos`), calculada no servidor. No pedido, a conta do cliente fica travada até o fim da transação, para dois pedidos simultâneos não gastarem o mesmo saldo.
+
+**Arquivos**
+
+- Novos:
+  - `src/utils/cashback.js`
+  - `src/rotas/cashback.js`
+  - `testes/cashback.test.js`
+- Alterados:
+  - `server.js`
+  - `src/utils/precos.js`, `regras.js` e `cancelamento.js`
+  - `src/rotas/pedidos.js`, `carrinho.js` e `admin.js`
+  - `src/banco/atualizar.js` e `database/riff_store.sql`
+  - `public/js/paginas/carrinho.js`, `checkout.js`, `pedido-confirmado.js`, `produto.js` e `conta.js`
+  - `public/carrinho.html`, `checkout.html`, `produto.html`, `conta.html`, `admin.html` e `termos.html`
+  - `public/css/style.css`
+  - `testes/apoio/banco-falso.js`
+  - `README.md`
+
+**Banco**
+
+| Mudança | Detalhe |
+| --- | --- |
+| Tabela `cashback_movimentos` | Extrato: `usuario_id`, `pedido_id`, `tipo` (crédito, uso, devolução ou estorno), `valor` (positivo ou negativo) e data |
+| Colunas em `pedidos` | `cashback_usado` e `cashback_ganho` |
+| Configuração | `cashback_percentual` (padrão 5) |
+| Dados iniciais | O cliente de teste começa com o cashback de dois pedidos entregues |
+| Migração | Bancos existentes recebem a tabela, as colunas e a configuração ao iniciar o servidor; pedidos antigos não geram cashback retroativo |

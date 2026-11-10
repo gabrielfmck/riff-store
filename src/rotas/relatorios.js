@@ -159,7 +159,7 @@ const PLANILHAS = {
               p.subtotal, p.desconto_promocoes + p.desconto + p.desconto_pagamento AS descontos, p.frete, p.juros, p.total, p.cupom,
               (SELECT SUM(i.quantidade) FROM itens_pedido i WHERE i.pedido_id = p.id) AS itens
          FROM pedidos p WHERE ${NO_PERIODO} ORDER BY p.id`, [periodo.de, periodo.ate]);
-    const SITUACOES = { pendente: 'Aguardando pagamento', aprovado: 'Pago', expirado: 'Vencido' };
+    const SITUACOES = { pendente: 'Aguardando pagamento', aprovado: 'Pago', expirado: 'Vencido', cancelado: 'Cancelado', estornado: 'Estornado' };
     return [['Pedido', 'Data', 'Cliente', 'E-mail', 'Cidade', 'UF', 'Pagamento', 'Situação do pagamento', 'Status', 'Itens',
       'Subtotal (R$)', 'Descontos (R$)', 'Frete (R$)', 'Juros (R$)', 'Total (R$)', 'Cupom'],
     linhas.map(l => [`#${String(l.id).padStart(4, '0')}`, l.criado_em, l.nome_cliente, l.email, l.cidade, l.uf,

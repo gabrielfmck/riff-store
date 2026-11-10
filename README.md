@@ -4,7 +4,7 @@ Loja virtual fictícia desenvolvida para **Programação para Web I** — FACOM/
 
 **Integrantes:** Gabriel Fernandes, Rafael Lemos e Nicolas Bernardes.
 
-O projeto tem 31 produtos de exemplo e funciona como um e-commerce completo: catálogo com filtros e busca, camisetas por tamanho, campanhas, kits, desconto progressivo, cupons, frete por estado, checkout com Pix, boleto ou cartão, acompanhamento do pedido, favoritos, avaliações, contato e um painel administrativo com relatórios. Pagamentos, entregas e envio de e-mail são simulados.
+O projeto tem 34 produtos de exemplo e funciona como um e-commerce completo: catálogo com filtros e busca, camisetas por tamanho, campanhas, kits, desconto progressivo, cupons, frete por estado, checkout com Pix, boleto ou cartão, acompanhamento do pedido, favoritos, avaliações, contato e um painel administrativo com relatórios. Pagamentos, entregas e envio de e-mail são simulados.
 
 O login e o cadastro compartilham uma tela com apresentação da loja e formulários organizados para desktop e celular. A página de contato reúne as perguntas frequentes sobre a loja, pedidos, frete, pagamentos, tamanhos e cuidados com os discos.
 
@@ -31,6 +31,7 @@ riff-store/
 │   ├── riff_store.sql            # Estrutura e dados iniciais do MySQL
 │   └── init.js                   # Importa esse SQL pelo comando db:init
 ├── scripts/verificar.js          # Confere as rotas principais com o servidor rodando
+├── testes/                       # Testes automatizados das regras de src/utils/ (npm test)
 ├── docs/melhorias.md             # Registro das melhorias feitas em cada fase
 ├── .env.example                  # Modelo das configurações do servidor
 ├── server.js                     # Entrada do Express: sessão, API e páginas
@@ -56,7 +57,7 @@ Os comentários em português explicam as responsabilidades dos módulos e as de
 | Área | Tecnologias |
 | --- | --- |
 | Interface | HTML5, CSS3, JavaScript, jQuery, Bootstrap e Bootstrap Icons |
-| Servidor | Node.js, Express, express-session, bcryptjs, helmet e express-rate-limit |
+| Servidor | Node.js, Express, express-session, bcryptjs, helmet, express-rate-limit e compression |
 | Banco | MySQL ou MariaDB, acessado pelo mysql2 |
 | Configuração | dotenv, com variáveis no arquivo `.env` |
 
@@ -163,6 +164,7 @@ O menu de bandas e o link de promoções abrem o catálogo com filtros na URL. O
 | `npm run dev` | Inicia o Express e reinicia ao alterar o código. |
 | `npm start` | Inicia o Express. |
 | `npm run db:init` | Importa o SQL e recria as tabelas com os dados iniciais. |
+| `npm test` | Executa os testes de `testes/` (motor de preços, promoções, cupons, pagamentos, cancelamento e cashback) com o executor nativo do Node.js. Não precisa do servidor nem do MySQL. |
 | `npm run verificar` | Com o servidor rodando, confere as rotas principais da API e das páginas. |
 
 ## Regras e limitações
@@ -222,7 +224,10 @@ O menu de bandas e o link de promoções abrem o catálogo com filtros na URL. O
 - A recuperação de senha mostra um link válido por uma hora; nenhum e-mail é enviado.
 - No servidor, senhas usam bcrypt, consultas são parametrizadas, pedidos utilizam transações e acesso administrativo é validado pela sessão.
 - O `helmet` envia cabeçalhos de segurança, incluindo uma política de conteúdo (CSP) que só libera os arquivos do site, a consulta ao ViaCEP e o player do YouTube. Por isso, as páginas não usam `<script>` inline.
-- Limite de tentativas por IP: 8 logins errados, 5 pedidos de recuperação ou redefinição de senha, 15 pedidos de avise-me e 20 consultas de rastreio a cada 15 minutos, e 10 cadastros por hora.
+- Limite de tentativas por IP: 8 logins errados, 5 pedidos de recuperação ou redefinição de senha, 15 pedidos de avise-me, 20 consultas de rastreio, 5 mensagens do Fale conosco, 10 inscrições na newsletter e 20 tentativas de cupom a cada 15 minutos, e 10 cadastros por hora.
+- **Cashback:** 5% do valor pago em produtos (percentual editável no painel, em Configurações; 0 desativa) volta como saldo quando o pagamento é aprovado. O saldo aparece em Minha conta → Cashback, com o extrato, e pode pagar até 50% dos produtos de um pedido, na etapa de pagamento; o frete fica de fora e o valor pago com saldo não gera novo cashback. Pedido cancelado devolve o saldo usado e retira o cashback recebido.
+- **Cancelamento:** o cliente cancela em Minha conta um pedido ainda não enviado (recebido ou em separação). Os itens voltam ao estoque e o cupom usado é liberado; se o pagamento já estava aprovado, fica como estornado (simulação). O mesmo vale para o Pix ou boleto que vence.
+- **Entrega dos arquivos:** respostas de texto são compactadas (gzip ou Brotli). O navegador guarda `vendor/` por 30 dias e as imagens por 1 dia; páginas, estilos e scripts da loja são conferidos a cada visita.
 
 ## Problemas comuns
 

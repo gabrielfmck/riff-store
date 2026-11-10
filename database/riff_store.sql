@@ -31,6 +31,7 @@ CREATE DATABASE IF NOT EXISTS riff_store
 USE riff_store;
 
 DROP TABLE IF EXISTS banners;
+DROP TABLE IF EXISTS cashback_movimentos;
 DROP TABLE IF EXISTS kit_itens;
 DROP TABLE IF EXISTS kits;
 DROP TABLE IF EXISTS regras_progressivas;
@@ -147,7 +148,8 @@ CREATE TABLE pedidos (
   uf               CHAR(2)      NOT NULL,
   forma_pagamento  ENUM('pix', 'cartao', 'boleto') NOT NULL,
   -- Pagamento simulado: Pix e boleto ficam pendentes até vencer; vencidos são cancelados.
-  situacao_pagamento ENUM('pendente', 'aprovado', 'expirado') NOT NULL DEFAULT 'aprovado',
+  -- Pedido cancelado pelo cliente: "cancelado" (nada foi pago) ou "estornado" (já estava pago).
+  situacao_pagamento ENUM('pendente', 'aprovado', 'expirado', 'cancelado', 'estornado') NOT NULL DEFAULT 'aprovado',
   pagamento_expira_em DATETIME NULL,
   pagamento_codigo VARCHAR(255) NULL,                -- Pix copia e cola ou linha digitável do boleto
   cartao_final     CHAR(4)      NULL,                -- só os 4 últimos dígitos; nunca o número ou o CVV
@@ -160,6 +162,8 @@ CREATE TABLE pedidos (
   promocoes        VARCHAR(255) NULL,                  -- resumo das promoções aplicadas
   desconto         DECIMAL(10,2) NOT NULL DEFAULT 0,   -- desconto do cupom
   desconto_pagamento DECIMAL(10,2) NOT NULL DEFAULT 0, -- desconto do Pix
+  cashback_usado   DECIMAL(10,2) NOT NULL DEFAULT 0,   -- saldo de cashback abatido do total
+  cashback_ganho   DECIMAL(10,2) NOT NULL DEFAULT 0,   -- cashback creditado quando o pagamento é aprovado
   parcelas         TINYINT NOT NULL DEFAULT 1,
   juros            DECIMAL(10,2) NOT NULL DEFAULT 0,   -- juros do parcelamento no cartão
   total            DECIMAL(10,2) NOT NULL,             -- subtotal - promoções - cupom - Pix + frete + juros
@@ -254,6 +258,21 @@ CREATE TABLE favoritos (
 );
 
 -- "Avise-me quando chegar": pedidos de aviso para produtos ou tamanhos esgotados
+-- Extrato do cashback: o saldo do cliente é a soma dos valores -----------
+CREATE TABLE cashback_movimentos (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  usuario_id  INT NOT NULL,
+  pedido_id   INT NULL,
+  -- credito: cashback de um pedido pago; uso: saldo gasto em um pedido (valor negativo);
+  -- devolucao: saldo usado que volta no cancelamento; estorno: crédito retirado no cancelamento
+  tipo        ENUM('credito', 'uso', 'devolucao', 'estorno') NOT NULL,
+  valor       DECIMAL(10,2) NOT NULL,
+  criado_em   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_cashback_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+  CONSTRAINT fk_cashback_pedido  FOREIGN KEY (pedido_id)  REFERENCES pedidos(id) ON DELETE SET NULL
+);
+CREATE INDEX idx_cashback_usuario ON cashback_movimentos (usuario_id, criado_em);
+
 CREATE TABLE avise_me (
   id             INT AUTO_INCREMENT PRIMARY KEY,
   produto_id     INT NOT NULL,
@@ -335,6 +354,7 @@ CREATE TABLE banners (
   subtitulo    VARCHAR(255) NULL,
   imagem       VARCHAR(255) NOT NULL,               -- foto de fundo (pasta img/)
   imagem_alt   VARCHAR(160) NULL,
+  imagem_lateral VARCHAR(255) NULL,                 -- imagem ao lado do texto, só em telas grandes (opcional)
   cta_texto    VARCHAR(40)  NULL,
   cta_link     VARCHAR(255) NULL,
   cta2_texto   VARCHAR(40)  NULL,
@@ -483,7 +503,10 @@ INSERT INTO produtos (id, categoria_id, nome, slug, banda, descricao, detalhes, 
   (28, 5, 'Caneca Preta Riff Store', 'caneca-riff-store', 'Riff Store', 'Caneca de cerâmica de 325 ml, preta e fosca, para o café antes do ensaio.', 'Cerâmica, 325 ml\nPode ir ao micro-ondas\nNão recomendada para lava-louças', NULL, NULL, 44.90, 34.90, NOW() + INTERVAL 222 HOUR, 26, 0, 'img/fotos/produtos/caneca-riff-store.jpg', NULL, 0, TIMESTAMP(CURDATE() - INTERVAL 249 DAY, '14:33:00')),
   (29, 5, 'Patch Bordado Ramones', 'patch-ramones', 'Ramones', 'Patch bordado de 8 cm com a capa do primeiro disco dos Ramones, para customizar jaquetas, mochilas e coletes. Termocolante ou para costurar.', 'Diâmetro: 8 cm\nBordado com fundo termocolante', NULL, NULL, 19.90, NULL, NULL, 48, 0, 'img/fotos/produtos/patch-ramones.jpg', 'img/fotos/capas/patch-ramones.jpg', 0, TIMESTAMP(CURDATE() - INTERVAL 256 DAY, '14:32:00')),
   (30, 5, 'Cinto de Rebites', 'cinto-rebites-riff', 'Riff Store', 'Cinto em couro sintético preto com rebites metálicos e fivela prateada. O acessório clássico do punk e do metal.', 'Couro sintético\nRebites metálicos\nFivela prateada\nTamanhos do 38 ao 46', NULL, NULL, 34.90, NULL, NULL, 20, 0, 'img/fotos/produtos/cinto-rebites-riff.jpg', NULL, 0, TIMESTAMP(CURDATE() - INTERVAL 12 DAY, '14:24:00')),
-  (31, 5, 'Toca-discos Portátil Retrô', 'toca-discos-portatil', 'Riff Store', 'Toca-discos em maleta com alto-falante embutido, três velocidades (33, 45 e 78 RPM) e saída para fones. Esgotado no momento.', 'Velocidades: 33 1/3, 45 e 78 RPM\nAlto-falantes embutidos\nSaída RCA e para fones de ouvido\nBivolt', NULL, NULL, 449.90, NULL, NULL, 0, 0, 'img/fotos/produtos/toca-discos-portatil.jpg', NULL, 0, TIMESTAMP(CURDATE() - INTERVAL 270 DAY, '14:30:00'));
+  (31, 5, 'Toca-discos Portátil Retrô', 'toca-discos-portatil', 'Riff Store', 'Toca-discos em maleta com alto-falante embutido, três velocidades (33, 45 e 78 RPM) e saída para fones. Esgotado no momento.', 'Velocidades: 33 1/3, 45 e 78 RPM\nAlto-falantes embutidos\nSaída RCA e para fones de ouvido\nBivolt', NULL, NULL, 449.90, NULL, NULL, 0, 0, 'img/fotos/produtos/toca-discos-portatil.jpg', NULL, 0, TIMESTAMP(CURDATE() - INTERVAL 270 DAY, '14:30:00')),
+  (32, 1, 'Camiseta Slipknot – Iowa', 'camiseta-slipknot-iowa', 'Slipknot', 'Camiseta preta com a capa de Iowa (2001), o segundo e mais pesado disco do Slipknot, estampada no peito. Para quem não tem medo de roda punk.', 'Malha 100% algodão fio 30.1 penteado\nEstampa da capa em silk-screen de alta definição\nGola careca com ribana reforçada\nLavar do avesso, em água fria', NULL, NULL, 99.90, NULL, NULL, 24, 1, 'img/fotos/produtos/camiseta-slipknot-iowa.jpg', 'img/fotos/capas/camiseta-slipknot-iowa.jpg,img/fotos/camisetas-arara.jpg', 1, TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '15:10:00')),
+  (33, 2, 'Disco de Vinil Slipknot – Slipknot', 'vinil-slipknot-1999', 'Slipknot', 'A estreia de 1999 que apresentou os nove mascarados de Iowa ao mundo, com "Wait and Bleed" e "Spit It Out". Reedição em LP de 180 gramas.', 'LP 180 g, 33 1/3 RPM\nEncarte com letras\nLançamento original: 1999', '742617000027\n(sic)\nEyeless\nWait and Bleed\nSurfacing\nSpit It Out\nTattered & Torn\nMe Inside\nLiberate\nProsthetics\nNo Life\nDiluted\nOnly One\nScissors', 1999, 199.90, NULL, NULL, 7, 0, 'img/fotos/produtos/vinil-slipknot-1999.jpg', 'img/fotos/capas/vinil-slipknot-1999.jpg,img/fotos/toca-discos-agulha.jpg', 0, TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '15:11:00')),
+  (34, 4, 'Pôster Slipknot – Vol. 3: (The Subliminal Verses)', 'poster-slipknot-vol-3', 'Slipknot', 'Pôster com a capa de Vol. 3: (The Subliminal Verses) (2004), o disco de "Duality" e "Before I Forget". Ótimo para quadros e estúdios.', 'Tamanho A2 (42 x 59,4 cm)\nPapel couché 180 g, fosco\nEnviado em tubo rígido', NULL, NULL, 39.90, NULL, NULL, 18, 0, 'img/fotos/produtos/poster-slipknot-vol-3.jpg', 'img/fotos/capas/poster-slipknot-vol-3.jpg,img/fotos/posteres-parede.jpg', 0, TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '15:12:00'));
 
 -- Edições limitadas
 UPDATE produtos SET edicao_limitada = 1 WHERE id IN (10, 15, 17);
@@ -731,7 +754,10 @@ INSERT INTO configuracoes (chave, valor) VALUES
   ('parcelas_max', '12'),
   ('parcelas_sem_juros', '6'),
   ('parcela_minima', '30'),
-  ('juros_mensal', '2.49');
+  ('juros_mensal', '2.49'),
+  ('cashback_percentual', '5'),
+  -- Marca de que os produtos e o banner do Slipknot já foram carregados (ver src/banco/atualizar.js)
+  ('carga_slipknot', '1');
 
 -- Anúncios da barra do topo
 INSERT INTO anuncios (texto, link, icone, ordem) VALUES
@@ -746,11 +772,12 @@ INSERT INTO campanhas (nome, slug, descricao, alvo, categoria_id, banda, percent
   ('Semana do CD', 'semana-do-cd', 'CDs com 15% de desconto durante uma semana.', 'categoria', 3, NULL, 15, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 6 DAY, 'Semana do CD', 'img/fotos/cds-caixa.jpg');
 
 -- Banners do carrossel da página inicial (substituem os slides fixos do HTML)
-INSERT INTO banners (kicker, titulo, subtitulo, imagem, imagem_alt, cta_texto, cta_link, cta2_texto, cta2_link, decoracao, campanha_id, ordem, inicio, fim) VALUES
-  ('Black Friday 2026', '**20% off** em toda a loja', 'Camisetas, vinis, CDs, pôsteres e acessórios com desconto até domingo.', 'img/fotos/show-luzes-vermelhas.jpg', 'Público em um show de rock sob luzes vermelhas', 'Ver ofertas da Black Friday', 'campanha.html?slug=black-friday', NULL, NULL, 'campanha', 1, 0, NULL, NULL),
-  ('Nova coleção 2026', 'Mais que produtos, **é rock** na sua vida.', 'Camisetas, vinis, CDs, pôsteres e acessórios das bandas que fizeram (e fazem) história.', 'img/fotos/show-luzes-vermelhas.jpg', 'Público em um show de rock sob luzes vermelhas', 'Ver produtos', 'produtos.html', 'Ofertas da semana', 'produtos.html?promocao=1', 'nenhuma', NULL, 1, NULL, NULL),
-  ('Vinis 180 gramas', 'O som que **gira** de verdade.', 'Clássicos remasterizados com capa gatefold e lista de faixas na página de cada disco.', 'img/fotos/toca-discos.jpg', 'Toca-discos tocando um vinil', 'Ver discos de vinil', 'produtos.html?categoria=vinil', 'CDs', 'produtos.html?categoria=cds', 'disco', NULL, 2, NULL, NULL),
-  ('Ofertas por tempo limitado', 'Até **{maior_desconto}** off no merch.', 'Cada oferta sai do ar quando o cronômetro zera.', 'img/fotos/guitarrista-pb.jpg', 'Guitarrista tocando no palco', 'Aproveitar ofertas', 'produtos.html?promocao=1', NULL, NULL, 'oferta', NULL, 3, NULL, NULL);
+INSERT INTO banners (kicker, titulo, subtitulo, imagem, imagem_alt, imagem_lateral, cta_texto, cta_link, cta2_texto, cta2_link, decoracao, campanha_id, ordem, inicio, fim) VALUES
+  ('Black Friday 2026', '**20% off** em toda a loja', 'Camisetas, vinis, CDs, pôsteres e acessórios com desconto até domingo.', 'img/fotos/show-luzes-vermelhas.jpg', 'Público em um show de rock sob luzes vermelhas', NULL, 'Ver ofertas da Black Friday', 'campanha.html?slug=black-friday', NULL, NULL, 'campanha', 1, 0, NULL, NULL),
+  ('Nova coleção 2026', 'Mais que produtos, **é rock** na sua vida.', 'Camisetas, vinis, CDs, pôsteres e acessórios das bandas que fizeram (e fazem) história.', 'img/fotos/show-luzes-vermelhas.jpg', 'Público em um show de rock sob luzes vermelhas', NULL, 'Ver produtos', 'produtos.html', 'Ofertas da semana', 'produtos.html?promocao=1', 'nenhuma', NULL, 1, NULL, NULL),
+  ('Novidade na loja', '**Slipknot** chegou à Riff Store.', 'A camiseta de Iowa, o vinil de estreia de 1999 e o pôster de Vol. 3 já estão no catálogo.', 'img/fotos/show-palco-vermelho.jpg', 'Palco de show com luzes vermelhas', 'img/fotos/banner-slipknot-produtos.webp', 'Ver produtos do Slipknot', 'produtos.html?bandas=Slipknot', 'Todos os lançamentos', 'produtos.html?ordem=novos', 'nenhuma', NULL, 1, NULL, NULL),
+  ('Vinis 180 gramas', 'O som que **gira** de verdade.', 'Clássicos remasterizados com capa gatefold e lista de faixas na página de cada disco.', 'img/fotos/toca-discos.jpg', 'Toca-discos tocando um vinil', NULL, 'Ver discos de vinil', 'produtos.html?categoria=vinil', 'CDs', 'produtos.html?categoria=cds', 'disco', NULL, 2, NULL, NULL),
+  ('Ofertas por tempo limitado', 'Até **{maior_desconto}** off no merch.', 'Cada oferta sai do ar quando o cronômetro zera.', 'img/fotos/guitarrista-pb.jpg', 'Guitarrista tocando no palco', NULL, 'Aproveitar ofertas', 'produtos.html?promocao=1', NULL, NULL, 'oferta', NULL, 3, NULL, NULL);
 
 -- "Compre o visual": kit com uma camiseta (o cliente escolhe o tamanho) e acessórios
 INSERT INTO kits (id, nome, slug, descricao, preco, tipo, imagem) VALUES
@@ -779,6 +806,12 @@ INSERT INTO cupons (id, codigo, observacao, tipo, valor, pedido_minimo, categori
   (2, 'FRETEROCK', 'Frete grátis em compras a partir de R$ 150', 'frete_gratis', 0, 150, NULL, NULL, NULL, NULL, NULL, 0, 1),
   (3, 'VINIL20', 'R$ 20 de desconto em discos de vinil', 'valor', 20, 150, 2, NULL, NOW() + INTERVAL 30 DAY, 100, 1, 0, 1),
   (4, 'ROCK2025', 'Campanha de fim de ano de 2025 (encerrada)', 'percentual', 15, 0, NULL, '2025-11-01 00:00:00', '2025-12-31 23:59:59', NULL, 1, 0, 1);
+
+-- Saldo de cashback de exemplo do cliente de teste (5% dos produtos de dois pedidos entregues)
+INSERT INTO cashback_movimentos (usuario_id, pedido_id, tipo, valor, criado_em)
+SELECT p.usuario_id, p.id, 'credito', ROUND(p.subtotal * 0.05, 2), p.criado_em
+  FROM pedidos p WHERE p.usuario_id = 2 AND p.status = 'entregue' ORDER BY p.id LIMIT 2;
+UPDATE pedidos p JOIN cashback_movimentos m ON m.pedido_id = p.id SET p.cashback_ganho = m.valor;
 
 -- Alguns pedidos de exemplo usaram cupom (base do relatório de uso de cupons no painel).
 -- FRETEROCK zera o frete (compras a partir de R$ 150); VINIL20 tira R$ 20 de pedidos com disco de vinil.

@@ -8,7 +8,7 @@ $(function () {
   const { api, esc, moeda, data, dataHora, aviso, mostrarErros, limparErros, exigirLogin, estrelas } = RS;
   const STATUS = [['recebido', 'Recebido'], ['em_separacao', 'Em separação'], ['enviado', 'Enviado'], ['entregue', 'Entregue']];
   const NOME_STATUS = { ...Object.fromEntries(STATUS), cancelado: 'Cancelado' };
-  const SITUACOES = { pendente: 'Aguardando pagamento', aprovado: 'Pago', expirado: 'Vencido' };
+  const SITUACOES = { pendente: 'Aguardando pagamento', aprovado: 'Pago', expirado: 'Vencido', cancelado: 'Cancelado pelo cliente', estornado: 'Estornado' };
   const ASSUNTOS = { duvida: 'Dúvida sobre produto', pedido: 'Meu pedido', troca: 'Troca ou devolução', sugestao: 'Sugestão', outro: 'Outro assunto' };
   const PAGAMENTOS = { pix: 'Pix', cartao: 'Cartão de crédito', boleto: 'Boleto' };
   const num = id => `#${String(id).padStart(4, '0')}`;
@@ -852,7 +852,7 @@ $(function () {
     limparErros($f);
     if (b) {
       $('#bn-kicker').val(b.kicker || ''); $('#bn-titulo').val(b.titulo); $('#bn-subtitulo').val(b.subtitulo || '');
-      $('#bn-imagem').val(b.imagem); $('#bn-imagem-alt').val(b.imagem_alt || '');
+      $('#bn-imagem').val(b.imagem); $('#bn-imagem-alt').val(b.imagem_alt || ''); $('#bn-imagem-lateral').val(b.imagem_lateral || '');
       $('#bn-cta-texto').val(b.cta_texto || ''); $('#bn-cta-link').val(b.cta_link || ''); $('#bn-cta2-texto').val(b.cta2_texto || ''); $('#bn-cta2-link').val(b.cta2_link || '');
       $('#bn-decoracao').val(b.decoracao); $('#bn-campanha').val(b.campanha_id || ''); $('#bn-ordem').val(b.ordem);
       $('#bn-inicio').val(paraDatetimeLocal(b.inicio)); $('#bn-fim').val(paraDatetimeLocal(b.fim)); $('#bn-ativo').prop('checked', !!b.ativo);
@@ -871,6 +871,7 @@ $(function () {
     const dados = {
       kicker: $('#bn-kicker').val().trim(), titulo: $('#bn-titulo').val().trim(), subtitulo: $('#bn-subtitulo').val().trim(),
       imagem: $('#bn-imagem').val().trim(), imagemAlt: $('#bn-imagem-alt').val().trim(),
+      imagemLateral: $('#bn-imagem-lateral').val().trim(),
       ctaTexto: $('#bn-cta-texto').val().trim(), ctaLink: $('#bn-cta-link').val().trim(),
       cta2Texto: $('#bn-cta2-texto').val().trim(), cta2Link: $('#bn-cta2-link').val().trim(),
       decoracao: $('#bn-decoracao').val(), campanhaId: $('#bn-campanha').val(), ordem: $('#bn-ordem').val(),

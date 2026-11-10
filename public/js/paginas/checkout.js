@@ -85,6 +85,7 @@ $(function () {
       cep: $('#cep').val() || pedido.cep || '',
       pagamento: $('input[name="pagamento"]:checked').val() || pedido.pagamento,
       parcelas: Number($('#parcelas').val()) || Number(pedido.parcelas) || 1,
+      usarCashback: $('#usar-cashback').is(':checked'),
       email: pedido.email || $('#email').val()
     };
   }
@@ -129,6 +130,16 @@ $(function () {
       $('#desconto-pix').text(`- ${moeda(c.descontoPagamento)}`);
       $('#linha-juros').prop('hidden', !c.juros);
       $('#juros').text(moeda(c.juros));
+      // Cashback: a opção de usar o saldo só aparece para quem tem saldo; os valores vêm do servidor.
+      const cb = c.cashback;
+      $('#bloco-cashback').prop('hidden', !(cb.saldo > 0));
+      $('#cashback-saldo-texto').text(cb.maximo < cb.saldo
+        ? `Saldo de ${moeda(cb.saldo)}. Neste pedido dá para usar ${moeda(cb.maximo)} (até ${cb.limiteUso}% dos produtos).`
+        : `Saldo de ${moeda(cb.saldo)}, abatido do valor dos produtos.`);
+      $('#linha-cashback').prop('hidden', !cb.usado);
+      $('#cashback-usado').text(`- ${moeda(cb.usado)}`);
+      $('#cashback-ganho').prop('hidden', !(cb.ganho > 0))
+        .html(`<i class="bi bi-cash-coin" aria-hidden="true"></i> Você ganha <strong>${moeda(cb.ganho)}</strong> de cashback nesta compra.`);
       $('#total').text(moeda(c.total));
 
       // Rótulos das formas de pagamento e opções de parcelas, conforme as regras do servidor.
@@ -272,6 +283,7 @@ $(function () {
     $('#dados-cartao').prop('hidden', !cartao).find('input').prop('required', cartao);
   }
   $('input[name="pagamento"]').on('change', () => { alternarCartao(); resumo(); });
+  $('#usar-cashback').on('change', resumo);
   $('#parcelas').on('change', () => resumo());
   $('#uf').on('change', () => resumo());
   // Formata o número e mostra a bandeira do cartão
@@ -335,6 +347,7 @@ $(function () {
       salvarEndereco: !!pedido.salvarEndereco,
       enderecoPadrao: !!pedido.enderecoPadrao,
       cupom: cupom.atual(),
+      usarCashback: $('#usar-cashback').is(':checked'),
       parcelas: cartao ? Number($('#parcelas').val()) || 1 : 1,
       // Só número e validade vão ao servidor, para conferência; o CVV fica no navegador.
       cartaoNumero: cartao ? pedido.cartaoNumero.replace(/\D/g, '') : undefined,

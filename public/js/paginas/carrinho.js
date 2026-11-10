@@ -99,6 +99,12 @@ $(function () {
     }
 
     $('#total').text(moeda(c.total));
+    // Cashback: quanto esta compra devolve e, para quem está logado, o saldo que pode ser usado no checkout.
+    const cb = c.cashback;
+    $('#cashback-carrinho').prop('hidden', !(cb && (cb.ganho > 0 || cb.saldo > 0))).html(cb ? [
+      cb.ganho > 0 ? `<i class="bi bi-cash-coin" aria-hidden="true"></i> Você ganha <strong>${moeda(cb.ganho)}</strong> de cashback nesta compra.` : '',
+      cb.saldo > 0 ? `Seu saldo é de <strong>${moeda(cb.saldo)}</strong>: use no pagamento.` : ''
+    ].filter(Boolean).join('<br>') : '');
     $('#total-pix').html(`<strong class="text-success">${moeda(c.pix.total)}</strong> no Pix <span class="text-secondary">(${c.pix.percentual}% de desconto nos produtos)</span>`);
     const sem = c.parcelas.filter(p => !p.juros).pop();
     $('#parcelas').text(sem && sem.n > 1 ? `ou em até ${sem.n}x de ${moeda(sem.valor)} sem juros no cartão` : 'Pagamento à vista no cartão');

@@ -458,6 +458,9 @@ img { max-width: 100%; }
   box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
 }
 
+/* Imagem ao lado do texto do banner (escolhida no painel) */
+.rs-hero-lateral-img { display: block; width: min(500px, 100%); height: auto; margin-inline: auto; }
+
 /* ------------------------------------------------------------------ Faixa rolante */
 .rs-marquee { background: var(--rs-vermelho); color: #fff; overflow: hidden; padding: .85rem 0; margin-top: -1px; position: relative; }
 .rs-marquee-trilho { display: flex; width: max-content; animation: rolar 38s linear infinite; }
@@ -479,6 +482,7 @@ img { max-width: 100%; }
 .rs-marquee img.rs-marquee-logo { height: 26px; width: auto; max-width: 170px; object-fit: contain; filter: none; opacity: 1; transition: transform var(--rs-transicao); }
 .rs-marquee img.rs-logo-metallica { height: 32px; }
 .rs-marquee img.rs-logo-rolling-stones { height: 30px; }
+.rs-marquee img.rs-logo-slipknot { height: 34px; }
 .rs-marquee a:hover img.rs-marquee-logo { transform: scale(1.06); }
 @keyframes rolar { to { transform: translateX(-50%); } }
 
@@ -1485,7 +1489,7 @@ body[data-pagina="login"] .rs-footer, body[data-pagina="404"] .rs-footer, body[d
 .rs-situacao { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; font-size: .8rem; padding: .3rem .7rem; border-radius: 999px; }
 .rs-situacao-pendente { background: var(--rs-alerta-fundo); color: var(--rs-alerta-texto); }
 .rs-situacao-aprovado { background: #d6f0e0; color: var(--rs-sucesso-texto); }
-.rs-situacao-expirado { background: #f3d6d6; color: var(--rs-perigo); }
+.rs-situacao-expirado, .rs-situacao-cancelado, .rs-situacao-estornado { background: #f3d6d6; color: var(--rs-perigo); }
 .rs-status-cancelado { background: #f3d6d6; color: var(--rs-perigo); }
 .rs-sucesso-icone.rs-sucesso-icone-alerta { background: var(--rs-perigo); }
 
@@ -1821,3 +1825,107 @@ body.com-barra-compra { padding-bottom: 76px; }
 @media print { .rs-revelar { opacity: 1 !important; transform: none !important; } }
 /* Botão desativado (ex.: "Esgotado") legível: cinza sólido em vez da opacidade de 65% do Bootstrap */
 .btn-rs:disabled, .btn-rs.disabled { opacity: 1; background: var(--rs-cinza-medio); border-color: var(--rs-cinza-medio); color: #fff; box-shadow: none; }
+
+/* ==================================================================== Acabamento visual (fase 16)
+   Ajustes de alinhamento, legibilidade e ritmo. Ficam no fim do arquivo para valer sobre as
+   regras anteriores sem reescrevê-las. */
+
+/* ------------------------------------------------------------------ Cards de produto
+   Estrelas e formas de pagamento ocupam sempre a mesma altura: nome, preço e botão ficam
+   alinhados entre os cards da fileira, com ou sem avaliações e parcelamento. */
+.rs-card-nota { min-height: 1.3rem; margin-bottom: .5rem; line-height: 1.3rem; }
+.rs-card .rs-card-pagamento { min-height: 2.6rem; }
+@media (max-width: 575.98px) {
+  /* Cards estreitos: o parcelamento ocupa duas linhas. */
+  .rs-card .rs-card-pagamento { min-height: 3.75rem; }
+}
+.btn-rs-escuro { background: var(--rs-preto); color: #fff; border: 0; font-weight: 700; border-radius: 10px; transition: background var(--rs-transicao), transform .15s ease; }
+.btn-rs-escuro:hover, .btn-rs-escuro:focus-visible { background: var(--rs-vermelho); color: #fff; }
+.btn-rs-escuro:active { transform: scale(.97); }
+
+/* ------------------------------------------------------------------ Categorias
+   Sombra mais longa atrás do texto: a frase pequena continua legível sobre fotos movimentadas. */
+.rs-cat::before { background: linear-gradient(180deg, rgba(0, 0, 0, 0) 15%, rgba(0, 0, 0, .55) 55%, rgba(0, 0, 0, .92) 100%); }
+.rs-cat-info > .rs-cat-rotulo { color: #f0f0f0; font-weight: 500; }
+@media (max-width: 767.98px) {
+  /* Nos cards estreitos fica só a contagem, em uma linha. */
+  .rs-cat-frase { display: none; }
+  .rs-cat-info > .rs-cat-rotulo { white-space: nowrap; }
+  .rs-mosaico .rs-cat .rs-cat-info h3 { font-size: 1.55rem; line-height: 1.05; }
+  .rs-mosaico .rs-cat:first-child .rs-cat-info h3 { font-size: 2.1rem; }
+  .rs-cat-info .rs-cat-cta { margin-top: .35rem; }
+}
+
+/* ------------------------------------------------------------------ Ritmo vertical
+   Duas seções claras seguidas somavam os dois espaçamentos (160 px): a segunda abre mão do seu. */
+.rs-secao:not([hidden]):not(.rs-ofertas):not([class*="bg-"]) + .rs-secao:not(.rs-ofertas):not([class*="bg-"]) { padding-top: 0; }
+/* Na página inicial, a última seção já traz o respiro antes do rodapé. */
+body[data-pagina="home"] .rs-footer { margin-top: 0; }
+@media (max-width: 767.98px) {
+  .rs-secao { padding: 3.5rem 0; }
+}
+
+/* ------------------------------------------------------------------ Benefícios no celular
+   Uma coluna: cada vantagem em uma linha, sem quebras diferentes entre os blocos. */
+@media (max-width: 575.98px) {
+  .rs-beneficios .row { --bs-gutter-y: 0; padding: .6rem 0; }
+  .rs-beneficios .row > .col { flex: 0 0 100%; max-width: 100%; }
+  .rs-beneficio { padding: .55rem 0; }
+  .rs-beneficio > div { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .45rem; }
+  .rs-beneficio strong { display: inline; }
+}
+
+/* ------------------------------------------------------------------ Kits
+   Mesmo cartão sólido do restante da loja; o tracejado lembrava um cupom de recortar. */
+.rs-kit { border: 1px solid var(--rs-cinza); border-top: 3px solid var(--rs-vermelho); box-shadow: var(--rs-sombra); transition: transform var(--rs-transicao), box-shadow var(--rs-transicao); }
+.rs-kit-home:hover { transform: translateY(-4px); box-shadow: var(--rs-sombra-forte); }
+@media (prefers-reduced-motion: reduce) {
+  .rs-kit, .btn-rs-escuro { transition: none; }
+  .rs-kit-home:hover { transform: none; }
+}
+
+/* ------------------------------------------------------------------ Página do produto */
+.rs-produto-descricao { max-width: 72ch; }
+@media (min-width: 768px) {
+  .rs-produto-detalhes { columns: 2; column-gap: 2.5rem; }
+  .rs-produto-detalhes li { break-inside: avoid; }
+}
+
+/* ------------------------------------------------------------------ Rodapé */
+/* O e-mail cabe em uma linha na coluna de atendimento. */
+.rs-footer-contato a[href^="mailto:"] { word-break: normal; white-space: nowrap; font-size: .82rem; }
+/* Selos lado a lado, como as bandeiras de pagamento. */
+.rs-footer .rs-selos-rodape { display: flex !important; flex-direction: row; flex-wrap: wrap; align-items: center; gap: .6rem !important; }
+.rs-selos-rodape li { flex: 0 1 168px; }
+
+/* ------------------------------------------------------------------ Rolagem da lista de bandas
+   Mesmo polegar vermelho da barra da página, mas com trilho claro: dentro do painel branco
+   dos filtros, o trilho preto virava um bloco escuro no meio do conteúdo. */
+.rs-bandas-lista { padding-right: .6rem; scrollbar-gutter: stable; }
+.rs-bandas-lista::-webkit-scrollbar { width: 10px; }
+.rs-bandas-lista::-webkit-scrollbar-track { background: var(--rs-cinza-claro); border-radius: 10px; }
+.rs-bandas-lista::-webkit-scrollbar-thumb { border: 2px solid var(--rs-cinza-claro); }
+@supports not selector(::-webkit-scrollbar) {
+  .rs-bandas-lista { scrollbar-color: var(--rs-vermelho) var(--rs-cinza-claro); scrollbar-width: thin; }
+}
+
+/* ------------------------------------------------------------------ Cashback */
+.rs-cashback-aviso { padding: .55rem .8rem; border-radius: 10px; background: #e3f4ea; color: var(--rs-sucesso-texto); font-size: .86rem; line-height: 1.45; }
+.rs-cashback-aviso strong { font-variant-numeric: tabular-nums; }
+.rs-cashback-aviso a { color: inherit; font-weight: 700; text-decoration: underline; }
+.rs-cashback-usar { padding: .85rem 1rem; border: 1px solid #b9dfc8; border-radius: var(--rs-raio); background: #f1faf4; }
+.rs-cashback-usar .form-check-input:checked { background-color: var(--rs-sucesso-texto); border-color: var(--rs-sucesso-texto); }
+.rs-cashback-saldo { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; padding: 1.4rem 1.5rem; border-radius: var(--rs-raio); background: var(--rs-preto); color: #d6d6d6; }
+.rs-cashback-saldo > div { flex: 0 0 auto; }
+.rs-cashback-saldo small { display: block; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: #a9a9a9; }
+.rs-cashback-saldo strong { display: block; font-size: 2rem; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; }
+.rs-cashback-saldo p { flex: 1 1 260px; }
+.rs-cashback-saldo p strong { display: inline; font-size: inherit; }
+.rs-cashback-extrato { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rs-cinza); border-radius: var(--rs-raio); background: #fff; }
+.rs-cashback-extrato li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1.1rem; }
+.rs-cashback-extrato li + li { border-top: 1px solid var(--rs-cinza); }
+.rs-cashback-extrato strong { display: block; font-size: .92rem; }
+.rs-cashback-extrato small { color: var(--rs-cinza-texto); }
+.rs-cashback-extrato span { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rs-cashback-extrato .entrada { color: var(--rs-sucesso-texto); }
+.rs-cashback-extrato .saida { color: var(--rs-cinza-texto); }

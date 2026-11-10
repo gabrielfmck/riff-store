@@ -51,6 +51,12 @@ $(function () {
       : '<span class="small text-secondary"><i class="bi bi-star me-1"></i>Ainda sem avaliações</span>');
 
     $('#produto-preco').text(moeda(p.precoFinal));
+    // Cashback: o percentual é uma regra do painel; o valor exato sai no carrinho, depois dos descontos.
+    RS.configuracoes().then(c => {
+      const percentual = Number(String((c && c.cashback_percentual) || 0).replace(',', '.'));
+      if (!(percentual > 0) || p.estoque <= 0) return;
+      $('#produto-cashback').prop('hidden', false).html(`<i class="bi bi-cash-coin" aria-hidden="true"></i> Ganhe até <strong>${moeda(Math.round(p.precoFinal * percentual / 100 * 100) / 100)}</strong> de cashback (${String(percentual).replace('.', ',')}%) para a próxima compra`);
+    });
     // Pix e parcelamento calculados pelo servidor, com as regras do painel
     $('#produto-parcelas').html(`<strong class="text-success">${moeda(p.precoPix)} no Pix</strong> (${p.descontoPix}% de desconto)${p.parcelamento ? ` · ou ${p.parcelamento.n}x de ${moeda(p.parcelamento.valor)} sem juros` : ''}`);
     if (p.precoOriginal) {
