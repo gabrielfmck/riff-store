@@ -172,6 +172,8 @@ $(function () {
   }
   ajustarHero(true);
   $(window).on('load', () => agendarHero(true)).on('resize', () => agendarHero());
+  // A faixa de campanha entra depois do carregamento e empurra o banner para baixo.
+  $(document).on('layout:alterado', () => agendarHero(true));
   window.visualViewport?.addEventListener('resize', () => agendarHero());
   window.addEventListener('scroll', () => { if (window.scrollY <= 1) agendarHero(); }, { passive: true });
   if (document.fonts) document.fonts.ready.then(() => ajustarHero(true));
