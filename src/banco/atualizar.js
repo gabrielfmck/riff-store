@@ -5,7 +5,7 @@
  */
 // Atualiza bancos importados com uma versão anterior do database/riff_store.sql,
 // sem apagar dados. Roda ao iniciar o servidor:
-//  - acrescenta os produtos da banda Slipknot, se ainda não existirem;
+//  - acrescenta os produtos das bandas Slipknot, Bring Me the Horizon, Kiss e Ghost, se ainda não existirem;
 //  - cria a tabela da newsletter e as colunas de cupom/desconto dos pedidos, se faltarem;
 //  - cria os índices, tabelas e colunas acrescentados em cada fase de melhorias (docs/melhorias.md);
 //  - troca as imagens .svg (ilustrações removidas) pelas fotos reais dos produtos do catálogo,
@@ -13,6 +13,68 @@
 const pool = require('./conexao');
 // Mapa estático necessário apenas para substituir as imagens de versões antigas.
 const imagensLegadas = require('./imagens-legadas.json');
+
+// Produtos do Bring Me the Horizon (os mesmos de database/riff_store.sql, ids 35 a 38):
+// [categoria, nome, slug, descricao, detalhes, faixas, ano, preco, estoque, tem_tamanhos, galeria, destaque]
+const DETALHES_CAMISETA = 'Malha 100% algodão fio 30.1 penteado\nEstampa da capa em silk-screen de alta definição\nGola careca com ribana reforçada\nLavar do avesso, em água fria';
+const PRODUTOS_BMTH = [
+  ['camisetas', 'Camiseta Bring Me the Horizon – Sempiternal', 'camiseta-bring-me-the-horizon-sempiternal',
+    'Camiseta preta com a capa de Sempiternal (2013): a flor da vida em dourado, cercada de arabescos. O disco de "Shadow Moses", "Can You Feel My Heart" e "Sleepwalking".',
+    DETALHES_CAMISETA, null, null, 99.90, 28, 1,
+    'img/fotos/capas/camiseta-bring-me-the-horizon-sempiternal.jpg,img/fotos/camisetas-arara.jpg', 1],
+  ['vinil', 'Disco de Vinil Bring Me the Horizon – Post Human: Survival Horror', 'vinil-bring-me-the-horizon-post-human',
+    'O primeiro capítulo da série Post Human (2020), com "Parasite Eve", "Teardrops" e participações de Babymetal, Amy Lee, Yungblud e Nova Twins. LP de 180 gramas.',
+    'LP 180 g, 33 1/3 RPM\nEncarte com letras\nLançamento original: 2020',
+    'Dear Diary,\nParasite Eve\nTeardrops\nObey (part. Yungblud)\nItch for the Cure (When Will We Be Free?)\nKingslayer (part. Babymetal)\n1x1 (part. Nova Twins)\nLudens\nOne Day the Only Butterflies Left Will Be in Your Chest as You March Towards Your Death (part. Amy Lee)',
+    2020, 189.90, 10, 0, 'img/fotos/capas/vinil-bring-me-the-horizon-post-human.jpg,img/fotos/toca-discos-agulha.jpg', 0],
+  ['cds', 'CD Bring Me the Horizon – amo', 'cd-bring-me-the-horizon-amo',
+    'O sexto disco de estúdio (2019), que mistura metalcore, eletrônico e pop, com "Mantra", "Medicine" e "Wonderful Life".',
+    'CD em embalagem digipack\nEncarte com letras',
+    'I Apologise If You Feel Something\nMantra\nNihilist Blues (part. Grimes)\nIn the Dark\nWonderful Life (part. Dani Filth)\nOuch\nMedicine\nSugar Honey Ice & Tea\nWhy You Gotta Kick Me When I\'m Down?\nFresh Bruises\nMother Tongue\nHeavy Metal (part. Rahzel)\nI Don\'t Know What to Say',
+    2019, 54.90, 16, 0, 'img/fotos/capas/cd-bring-me-the-horizon-amo.jpg,img/fotos/cds-caixa.jpg', 0],
+  ['posteres', 'Pôster Bring Me the Horizon – That\'s the Spirit', 'poster-bring-me-the-horizon-thats-the-spirit',
+    'Pôster minimalista com a capa preta de That\'s the Spirit (2015), o disco de "Throne", "Drown" e "True Friends". Ótimo para quadros e estúdios.',
+    'Tamanho A2 (42 x 59,4 cm)\nPapel couché 180 g, fosco\nEnviado em tubo rígido',
+    null, null, 39.90, 20, 0, 'img/fotos/capas/poster-bring-me-the-horizon-thats-the-spirit.jpg,img/fotos/posteres-parede.jpg', 0]
+];
+// Produtos do Kiss (ids 39 a 41 em database/riff_store.sql)
+const PRODUTOS_KISS = [
+  ['camisetas', 'Camiseta Kiss – Destroyer', 'camiseta-kiss-destroyer',
+    'Camiseta preta com a capa de Destroyer (1976): os quatro mascarados saltando sobre uma cidade em ruínas. O disco de "Detroit Rock City" e "Shout It Out Loud".',
+    DETALHES_CAMISETA, null, null, 89.90, 24, 1,
+    'img/fotos/capas/camiseta-kiss-destroyer.jpg,img/fotos/camisetas-arara.jpg', 0],
+  ['vinil', 'Disco de Vinil Kiss – Love Gun', 'vinil-kiss-love-gun',
+    'O sexto disco de estúdio (1977), com "Love Gun", "Christine Sixteen" e "Shock Me", a primeira música cantada por Ace Frehley. LP de 180 gramas.',
+    'LP 180 g, 33 1/3 RPM\nEncarte com letras\nLançamento original: 1977',
+    'I Stole Your Love\nChristine Sixteen\nGot Love for Sale\nShock Me\nTomorrow and Tonight\nLove Gun\nHooligan\nAlmost Human\nPlaster Caster\nThen She Kissed Me',
+    1977, 179.90, 8, 0, 'img/fotos/capas/vinil-kiss-love-gun.jpg,img/fotos/toca-discos-agulha.jpg', 0],
+  ['posteres', 'Pôster Kiss – Alive!', 'poster-kiss-alive',
+    'Pôster com a capa de Alive! (1975), o disco ao vivo que transformou o Kiss em fenômeno, com a banda no palco entre luzes e fumaça.',
+    'Tamanho A2 (42 x 59,4 cm)\nPapel couché 180 g, fosco\nEnviado em tubo rígido',
+    null, null, 34.90, 18, 0, 'img/fotos/capas/poster-kiss-alive.jpg,img/fotos/posteres-parede.jpg', 0]
+];
+// Produtos do Ghost (ids 42 a 44 em database/riff_store.sql)
+const PRODUTOS_GHOST = [
+  ['camisetas', 'Camiseta Ghost – Meliora', 'camiseta-ghost-meliora',
+    'Camiseta preta com a capa de Meliora (2015): uma metrópole gótica que forma o rosto do Papa. O disco de "Cirice", vencedora do Grammy de melhor performance de metal.',
+    DETALHES_CAMISETA, null, null, 99.90, 20, 1,
+    'img/fotos/capas/camiseta-ghost-meliora.jpg,img/fotos/camisetas-arara.jpg', 0],
+  ['vinil', 'Disco de Vinil Ghost – Impera', 'vinil-ghost-impera',
+    'O quinto disco de estúdio (2022), com "Call Me Little Sunshine", "Spillways" e "Hunter\'s Moon". LP de 180 gramas.',
+    'LP 180 g, 33 1/3 RPM\nEncarte com letras\nLançamento original: 2022',
+    'Imperium\nKaisarion\nSpillways\nCall Me Little Sunshine\nHunter\'s Moon\nWatcher in the Sky\nDominion\nTwenties\nDarkness at the Heart of My Love\nGriftwood\nBite of Passage\nRespite on the Spitalfields',
+    2022, 209.90, 9, 0, 'img/fotos/capas/vinil-ghost-impera.jpg,img/fotos/toca-discos-agulha.jpg', 0],
+  ['posteres', 'Pôster Ghost – Prequelle', 'poster-ghost-prequelle',
+    'Pôster com a capa de Prequelle (2018), o disco de "Rats" e "Dance Macabre". Ótimo para quadros e estúdios.',
+    'Tamanho A2 (42 x 59,4 cm)\nPapel couché 180 g, fosco\nEnviado em tubo rígido',
+    null, null, 39.90, 15, 0, 'img/fotos/capas/poster-ghost-prequelle.jpg,img/fotos/posteres-parede.jpg', 0]
+];
+// Bandas acrescentadas depois do Slipknot: cada uma entra uma única vez (chave em configuracoes).
+const BANDAS_NOVAS = [
+  { banda: 'Bring Me the Horizon', chave: 'carga_bmth', produtos: PRODUTOS_BMTH },
+  { banda: 'Kiss', chave: 'carga_kiss', produtos: PRODUTOS_KISS },
+  { banda: 'Ghost', chave: 'carga_ghost', produtos: PRODUTOS_GHOST }
+];
 
 async function colunaExiste(tabela, coluna) {
   // information_schema descreve as tabelas: consultar antes evita repetir um ALTER TABLE já aplicado.
@@ -106,6 +168,26 @@ async function atualizarBanco() {
     novosSlipknot += r.affectedRows;
   }
   if (novosSlipknot) console.log(`Banda Slipknot adicionada ao catálogo (${novosSlipknot} produtos).`);
+
+  // Bandas novas: mesma regra do Slipknot (carga única, marcada em configuracoes, para não recriar
+  // o que o administrador excluir pelo painel). Também ficam antes da divisão por tamanho.
+  for (const { banda, chave, produtos } of BANDAS_NOVAS) {
+    const [[carga]] = await pool.query('SELECT valor FROM configuracoes WHERE chave = ?', [chave]);
+    if (carga) continue;
+    let novos = 0;
+    for (const [categoria, nome, slug, descricao, detalhes, faixas, ano, preco, estoque, temTamanhos, galeria, destaque] of produtos) {
+      const [r] = await pool.query(
+        `INSERT INTO produtos (categoria_id, nome, slug, banda, descricao, detalhes, faixas, ano, preco, estoque, tem_tamanhos, imagem, galeria, destaque)
+         SELECT c.id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+           FROM categorias c
+          WHERE c.slug = ? AND NOT EXISTS (SELECT 1 FROM produtos p WHERE p.slug = ?)`,
+        [nome, slug, banda, descricao, detalhes, faixas, ano, preco, estoque, temTamanhos, `img/fotos/produtos/${slug}.jpg`, galeria, destaque, categoria, slug]
+      );
+      novos += r.affectedRows;
+    }
+    await pool.query('INSERT IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)', [chave, '1']);
+    if (novos) console.log(`Banda ${banda} adicionada ao catálogo (${novos} produtos).`);
+  }
 
   // Vestuário sem tamanhos cadastrados: divide o estoque atual entre P, M, G e GG
   // (o resto vai primeiro para M, depois G e P). A soma continua igual a produtos.estoque.

@@ -1233,7 +1233,7 @@
       </section>
       <div class="container rs-footer-principal">
         <div class="row g-4 g-lg-5">
-          <div class="col-lg-4">
+          <div class="col-lg-3">
             ${LOGO.replace('navbar-brand me-lg-4', 'mb-3')}
             <p class="mt-3 mb-4 small rs-footer-sobre">Camisetas de bandas, discos de vinil, CDs, pôsteres e acessórios para quem vive o rock. Música. Estilo. Atitude.</p>
             <span class="rs-rotulo-base">Siga a Riff Store</span>
@@ -1242,7 +1242,7 @@
           ${coluna('Institucional', [['sobre.html', 'Sobre nós'], ['contato.html', 'Fale conosco'], ['trocas.html', 'Trocas e devoluções'], ['privacidade.html', 'Política de privacidade'], ['termos.html', 'Termos de uso']])}
           ${coluna('Ajuda', [['rastrear.html', 'Rastrear pedido'], ['entrega.html', 'Entrega e prazos'], ['contato.html#faq-tamanhos', 'Tabela de medidas'], ['contato.html#faq', 'Perguntas frequentes'], ['produtos.html?promocao=1', 'Promoções', 'rs-link-oferta']])}
           ${coluna('Minha conta', [['conta.html#pedidos', 'Meus pedidos'], ['conta.html#dados', 'Meus dados'], ['conta.html#enderecos', 'Endereços'], ['favoritos.html', 'Favoritos'], ['carrinho.html', 'Carrinho']])}
-          <div class="col-6 col-md-3 col-lg-2">
+          <div class="col-12 col-sm-6 col-md-3 col-lg-3">
             <h2>Atendimento</h2>
             <ul class="rs-footer-contato" id="rs-contato-rodape"></ul>
           </div>

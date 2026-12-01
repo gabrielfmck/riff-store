@@ -483,6 +483,9 @@ img { max-width: 100%; }
 .rs-marquee img.rs-logo-metallica { height: 32px; }
 .rs-marquee img.rs-logo-rolling-stones { height: 30px; }
 .rs-marquee img.rs-logo-slipknot { height: 34px; }
+.rs-marquee img.rs-logo-bring-me-the-horizon { height: 24px; max-width: none; }
+.rs-marquee img.rs-logo-kiss { height: 30px; }
+.rs-marquee img.rs-logo-ghost { height: 42px; margin-block: -6px; }
 .rs-marquee a:hover img.rs-marquee-logo { transform: scale(1.06); }
 @keyframes rolar { to { transform: translateX(-50%); } }
 
@@ -1784,7 +1787,7 @@ body.com-barra-compra { padding-bottom: 76px; }
 .rs-tabela-grafico[open] summary { margin-bottom: .5rem; }
 
 /* Alertas de estoque (nível com ícone e texto, não só cor) */
-.rs-alertas-estoque { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .6rem; }
+.rs-alertas-estoque { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: .6rem; }
 .rs-alertas-estoque li { display: flex; align-items: center; gap: .75rem; padding: .55rem .7rem; border: 1px solid var(--rs-cinza); border-radius: 12px; min-width: 0; }
 .rs-alertas-estoque img { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
 .rs-alertas-estoque a { color: var(--rs-texto); }
@@ -1796,7 +1799,7 @@ body.com-barra-compra { padding-bottom: 76px; }
 
 /* Seletor de imagens do painel */
 .rs-seletor-imagens { margin-top: .5rem; padding: .75rem; border: 1px solid var(--rs-cinza-borda); border-radius: 12px; background: var(--rs-cinza-claro); }
-.rs-seletor-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: .5rem; max-height: 280px; overflow-y: auto; padding: 2px; }
+.rs-seletor-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(96px, 100%), 1fr)); gap: .5rem; max-height: 280px; overflow-y: auto; padding: 2px; }
 .rs-seletor-item { display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: .35rem; border: 2px solid transparent; border-radius: 10px; background: #fff; font-size: .68rem; color: var(--rs-cinza-texto); min-width: 0; }
 .rs-seletor-item img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: var(--rs-cinza); }
 .rs-seletor-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1996,3 +1999,110 @@ body[data-pagina="home"] .rs-footer { margin-top: 0; }
 .rs-campanha-ativa .rs-campanha-topo { border-bottom: 3px solid var(--rs-campanha); }
 
 @media (prefers-reduced-motion: reduce) { .rs-campanha-faixa .chamada i { transition: none; } }
+
+/* ==================================================================== Responsividade (fase 17)
+   Correções encontradas ao percorrer as páginas de 320 px a 1920 px de largura. */
+
+/* Rótulos .visually-hidden são absolutos: sem um ancestral posicionado, os que ficam dentro de
+   tabelas roláveis escapavam do contêiner e criavam rolagem lateral na página inteira (painel, celular). */
+.table-responsive { position: relative; }
+#filtro-status { min-width: 11rem; }
+
+/* Setas do banner: até 1199 px a margem lateral do container é estreita e a seta cobria o título.
+   Nessas larguras a troca de banner fica com os indicadores, o arrastar e o teclado. */
+@media (max-width: 1199.98px) {
+  .rs-hero .carousel-control-prev, .rs-hero .carousel-control-next { display: none; }
+}
+/* Indicadores do banner: o traço continua com 4 px, mas a área de toque passa a ter 24 px de altura. */
+.rs-hero .carousel-indicators [data-bs-target] { height: 4px; border-top: 10px solid transparent; border-bottom: 10px solid transparent; background-clip: padding-box; }
+
+/* Aviso do topo em telas muito estreitas: o valor não fica sozinho na segunda linha. */
+@media (max-width: 399.98px) {
+  .rs-aviso { font-size: .72rem; }
+  .rs-aviso i { margin-right: .2rem; }
+}
+
+/* Galeria #vistaorock (8 fotos): 4 colunas no tablet e 2 no celular, sem buraco na última fileira. */
+@media (max-width: 991.98px) {
+  .rs-galeria { grid-template-columns: repeat(4, 1fr); }
+}
+@media (max-width: 575.98px) {
+  .rs-galeria { grid-template-columns: repeat(2, 1fr); gap: .6rem; }
+}
+
+/* Depoimentos: o avatar não é espremido pelo texto, e o cartão respira menos no tablet. */
+.rs-depoimento .rs-avatar { flex-shrink: 0; }
+@media (max-width: 991.98px) {
+  .rs-depoimento { padding: 1.3rem; }
+  .rs-depoimento::before { font-size: 4rem; right: 1rem; }
+}
+
+/* Rodapé: o nome da loja em branco, como no cabeçalho (antes herdava o cinza dos links). */
+.rs-footer .rs-logo, .rs-footer .rs-logo:hover { color: #fff; }
+
+/* Cards de produto em celulares estreitos (duas colunas com menos de 180 px cada). */
+@media (max-width: 399.98px) {
+  .rs-card-corpo { padding: .8rem .75rem .9rem; }
+  .rs-card-nome { font-size: .92rem; }
+  .rs-preco { font-size: 1.15rem; }
+  .rs-pix, .rs-parcela { font-size: .74rem; }
+  .rs-card .btn { padding: .5rem .4rem; font-size: .85rem; white-space: nowrap; }
+  .rs-card-rapido, .rs-card-favorito { width: 34px; height: 34px; font-size: .95rem; }
+  .rs-card-acoes { right: .4rem; bottom: .4rem; }
+  .rs-card-favorito { top: .4rem; right: .4rem; }
+  .rs-selos { top: .45rem; left: .45rem; }
+  .rs-selo { font-size: .6rem; padding: .25rem .4rem; }
+}
+
+/* Página do produto no celular: quantidade e favorito na mesma linha, botão de comprar inteiro abaixo. */
+@media (max-width: 575.98px) {
+  .rs-compra-linha #btn-adicionar { order: 3; flex: 1 1 100%; }
+  .rs-compra-linha .rs-produto-favorito { margin-left: auto; }
+  .rs-miniaturas { gap: .5rem; }
+  .rs-miniaturas button { width: 68px; height: 68px; }
+  .rs-produto-preco { font-size: 2rem; }
+}
+
+/* Compre junto no celular: cada item em uma linha (foto pequena + nome), em vez de colunas espremidas. */
+@media (max-width: 575.98px) {
+  .rs-cj-itens { flex-direction: column; gap: .5rem; }
+  .rs-cj-item { width: 100%; flex-direction: row; align-items: center; gap: .75rem; }
+  .rs-cj-item > a { flex: 0 0 72px; }
+  .rs-cj-item img { width: 72px; height: 72px; }
+  .rs-cj-mais { align-self: flex-start; margin-left: 28px; font-size: 1.2rem; line-height: 1; }
+}
+
+/* Etapas da finalização em telas estreitas: círculos menores para os rótulos caberem. */
+@media (max-width: 399.98px) {
+  .rs-etapas li::before { width: 32px; height: 32px; }
+  .rs-etapas li::after { top: 16px; left: calc(-50% + 16px); right: calc(50% + 16px); }
+}
+
+/* Resumo do pedido: fixo ao rolar só quando há duas colunas; no celular ele segue o fluxo. */
+@media (max-width: 991.98px) {
+  .rs-resumo, .rs-filtros { position: static; }
+}
+
+/* Títulos e textos longos (e-mails, nomes de produto) quebram em vez de vazar do contêiner. */
+h1, h2, h3, .rs-produto-nome, .rs-item-nome, .rs-pedido-topo { overflow-wrap: break-word; }
+.rs-canal a, .rs-cashback-extrato strong { overflow-wrap: anywhere; }
+
+/* Menu lateral: em celulares baixos o conteúdo rola; o fundo escuro cobre também a área segura. */
+.rs-menu-lateral .offcanvas-body { overscroll-behavior: contain; }
+
+/* Modais (visualização rápida etc.) usam quase toda a tela no celular. */
+@media (max-width: 575.98px) {
+  .modal-dialog:not(.modal-fullscreen) { margin: .5rem; }
+}
+
+/* Inputs com 16 px ou mais no celular: o iOS deixa de dar zoom ao focar um campo. */
+@media (max-width: 767.98px) {
+  .form-control, .form-select { font-size: max(1rem, 16px); }
+  .form-control-sm, .form-select-sm { font-size: max(1rem, 16px); }
+}
+
+/* Indicadores do banner no canto inferior direito, ao lado do botão de pausa: centralizados,
+   eles ficavam por cima dos botões quando o texto do banner ocupava mais linhas. */
+@media (min-width: 768px) {
+  .rs-hero .carousel-indicators { left: auto; right: 4rem; margin: 0 0 1.25rem; justify-content: flex-end; }
+}
