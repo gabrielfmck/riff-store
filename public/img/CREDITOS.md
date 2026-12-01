@@ -58,6 +58,9 @@ Wikipedia e Wikimedia Commons; marcas registradas de seus donos.
 - `ramones.png`: <https://en.wikipedia.org/wiki/File%3ARamones-logo.svg>
 - `rolling-stones.png`: <https://en.wikipedia.org/wiki/File%3AThe_Rolling_Stones'_logo.svg>
 - `sepultura.png`: <https://en.wikipedia.org/wiki/File%3ASepultura_logo.png>
+- `bring-me-the-horizon.png`: símbolo de <https://commons.wikimedia.org/wiki/File:Bring_Me_the_Horizon_logo_2018.svg> (domínio público) com o nome da banda escrito pela Riff Store na fonte Bahnschrift.
+- `kiss.png`: <https://commons.wikimedia.org/wiki/File:Kiss_Logo.svg> (domínio público), convertido para branco.
+- `ghost.png`: logo do Ghost enviado pela equipe (branco sobre preto), convertido para branco com fundo transparente; marca registrada da banda.
 - `slipknot.png`: <https://commons.wikimedia.org/wiki/File:Slipknot_logo.svg>
 
 ## Capas dos álbuns
@@ -68,6 +71,7 @@ Imagens principais dos artigos da Wikipedia, usadas apenas para fins acadêmicos
 
 - `site/mao-chifrada.svg`, `site/favicon.svg` e `site/sem-imagem.svg`: desenhos da Riff Store.
 - `fotos/banner-slipknot-produtos.webp`: montagem da Riff Store com as fotos dos três produtos do Slipknot, usada ao lado do texto do banner.
+- Fotos dos produtos do Bring Me the Horizon, do Kiss e do Ghost: reaproveitam a camiseta, o vinil, o CD e o pôster das outras fotos da loja, com as capas dos discos (Wikipedia): Sempiternal, Post Human: Survival Horror, amo, That's the Spirit, Destroyer, Love Gun, Alive!, Meliora, Impera e Prequelle.
 - `fotos/disco-banner.webp`: disco do banner da página inicial (origem a confirmar pela equipe).
 - `pagamentos/*.svg`: símbolos das formas de pagamento, usados apenas para indicar as opções aceitas; as marcas pertencem aos seus donos.
 - `selos/*.svg`: selos próprios e fictícios de compra segura, criados para a loja (não representam certificadoras reais).

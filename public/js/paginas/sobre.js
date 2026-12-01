@@ -8,6 +8,11 @@ $(function () {
     $('[data-contar]').eq(1).attr('data-contar', bandas.length);
     $('[data-contar]').eq(2).attr('data-contar', cats.length);
   }).catch(() => {}).finally(() => {
+    // Sem animação (ou sem IntersectionObserver), os números aparecem direto no valor final.
+    if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      $('[data-contar]').each((i, el) => $(el).text($(el).attr('data-contar')));
+      return;
+    }
     const observador = new IntersectionObserver(entradas => {
       entradas.forEach(e => {
         if (!e.isIntersecting) return;
