@@ -69,7 +69,7 @@ $(function () {
           <div class="rs-slide${b.decoracao === 'disco' ? ' rs-slide-vinil' : b.decoracao === 'oferta' ? ' rs-slide-oferta' : ''}">
             <div class="rs-slide-bg com-foto" data-fundo="${esc(b.imagem)}" role="img" aria-label="${esc(b.imagem_alt || '')}"></div>
             <div class="container">
-              <div class="row align-items-center g-5">
+              <div class="row align-items-center g-4 g-lg-5">
                 <div class="${lateral ? 'col-lg-6' : 'col-lg-8 col-xl-7'}">
                   ${b.kicker ? `<span class="rs-kicker claro rs-anima">${esc(b.kicker)}</span>` : ''}
                   <${tag} class="rs-hero-titulo rs-anima">${titulo}</${tag}>
@@ -180,11 +180,13 @@ $(function () {
 
   // ------------------------------------------------------------------ Faixa de bandas
   // Conteúdo duplicado para o laço contínuo. Bandas com logo incluído em img/bandas/ aparecem com o logo.
-  const LOGOS_BANDAS = ['ac-dc', 'guns-n-roses', 'iron-maiden', 'led-zeppelin', 'legiao-urbana', 'metallica',
-    'nirvana', 'queen', 'ramones', 'rolling-stones', 'sepultura', 'slipknot'];
+  const LOGOS_BANDAS = ['ac-dc', 'bring-me-the-horizon', 'ghost', 'guns-n-roses', 'iron-maiden', 'kiss', 'led-zeppelin', 'legiao-urbana',
+    'metallica', 'nirvana', 'queen', 'ramones', 'rolling-stones', 'sepultura', 'slipknot'];
+  // Bandas que ficam fora da faixa (continuam no catálogo e no menu de bandas).
+  const FORA_DA_FAIXA = ['pink-floyd', 'secos-molhados'];
   const slugBanda = nome => nome.normalize('NFD').replace(/[̀-ͯ']/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   api('GET', '/api/bandas').then(bandas => {
-    const bandasDaFaixa = bandas.filter(b => slugBanda(b.nome) !== 'pink-floyd');
+    const bandasDaFaixa = bandas.filter(b => !FORA_DA_FAIXA.includes(slugBanda(b.nome)));
     const itens = bandasDaFaixa.map(b => {
       const slug = slugBanda(b.nome);
       const marca = LOGOS_BANDAS.includes(slug)
