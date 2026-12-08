@@ -34,7 +34,7 @@ $(function () {
 
   // ------------------------------------------------------------------ Navegação por seções (#hash)
   const carregadores = {
-    dashboard: carregarResumo, relatorios: carregarRelatorios, produtos: carregarProdutos, cupons: carregarCupons, promocoes: carregarPromocoes, banners: carregarBanners, anuncios: carregarAnuncios, 'avise-me': carregarAviseMe, pedidos: carregarPedidos, usuarios: carregarUsuarios,
+    dashboard: carregarResumo, relatorios: carregarRelatorios, produtos: carregarProdutos, categorias: carregarCategorias, cupons: carregarCupons, promocoes: carregarPromocoes, banners: carregarBanners, anuncios: carregarAnuncios, 'avise-me': carregarAviseMe, pedidos: carregarPedidos, usuarios: carregarUsuarios,
     avaliacoes: carregarAvaliacoes, mensagens: carregarMensagens, configuracoes: carregarConfig
   };
   function abrirSecao() {
@@ -370,7 +370,7 @@ $(function () {
       (!sit || (sit === 'esgotado' && p.estoque === 0) || (sit === 'baixo' && estoqueBaixo(p)) ||
         (sit === 'promocao' && p.precoOriginal) || (sit === 'inativo' && !p.ativo)));
     $('#tabela-produtos').html(lista.map(p => `
-      <tr class="${p.ativo ? '' : 'inativo'}">
+      <tr class="${p.ativo ? '' : 'inativo'}" data-linha="${p.id}">
         <td><div class="d-flex align-items-center gap-2"><img src="${esc(p.imagem)}" alt="" width="44" height="44" loading="lazy">
           <div><strong class="d-block lh-sm">${esc(p.nome)}</strong><span class="small text-secondary">${esc(p.banda)}${p.ativo ? '' : ' · <em>inativo</em>'}</span></div></div></td>
         <td class="small">${esc(p.categoria.nome)}</td>
@@ -427,9 +427,9 @@ $(function () {
       .catch(err => aviso(err.erro, 'erro'));
   });
 
-  $('#tabela-produtos').on('click', '[data-excluir]', function () {
+  $('#tabela-produtos').on('click', '[data-excluir]', async function () {
     const p = produtos.find(x => x.id === $(this).data('excluir'));
-    if (!confirm(`Excluir "${p.nome}"?\nSe o produto já tiver vendas, ele será apenas desativado.`)) return;
+    if (!(await RS.confirmar({ titulo: 'Excluir produto?', mensagem: `"${p.nome}" será excluído. Se ele já tiver vendas, será apenas desativado (sai da loja, mas fica no histórico dos pedidos).`, botao: 'Excluir' }))) return;
     // DELETE: o servidor decide entre excluir de verdade ou só desativar (produto com vendas).
     api('DELETE', `/api/admin/produtos/${p.id}`).then(r => { aviso(r.mensagem, 'sucesso'); carregarProdutos(); }).catch(err => aviso(err.erro, 'erro'));
   });
@@ -533,8 +533,147 @@ $(function () {
     // CREATE ou UPDATE: o mesmo formulário serve para os dois; "editando" guarda o id do produto aberto.
     // POST cria um registro novo; PUT substitui os dados do registro existente.
     const req = editando ? api('PUT', `/api/admin/produtos/${editando}`, d) : api('POST', '/api/admin/produtos', d);
-    req.then(r => { aviso(r.mensagem, 'sucesso'); modalProduto.hide(); carregarProdutos(); })
+    req.then(r => {
+      aviso(r.mensagem, 'sucesso');
+      modalProduto.hide();
+      // O cadastro devolve o id novo; na edição, o id é o do produto aberto.
+      const id = r.id || editando;
+      // Limpa a busca da tabela para o produto salvo aparecer, e destaca a linha dele.
+      $('#busca-produtos').val('');
+      carregarProdutos().then(() => destacarLinha('#tabela-produtos', id));
+    })
       .catch(err => (Object.keys(err.campos).length ? mostrarErros($f, err.campos) : aviso(err.erro, 'erro')));
+  });
+
+  // Destaca por alguns segundos a linha que acabou de ser cadastrada ou editada e rola até ela.
+  function destacarLinha(tabela, id) {
+    const $linha = $(`${tabela} [data-linha="${Number(id)}"]`);
+    if (!$linha.length) return;
+    $linha[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+    $linha.removeClass('rs-linha-nova');
+    void $linha[0].offsetWidth; // reinicia a animação se a mesma linha for salva de novo
+    $linha.addClass('rs-linha-nova');
+  }
+
+  // ---------------------------------------------------------------- Envio de foto do produto
+  // O arquivo vai no corpo da requisição (fetch com body = File); o servidor confere o tipo pelos
+  // primeiros bytes, salva em img/enviadas/ e devolve o caminho, que entra no campo "Imagem principal".
+  const LIMITE_FOTO = 3 * 1024 * 1024;
+  $('#btn-enviar-foto').on('click', () => $('#p-enviar-foto').trigger('click'));
+  $('#p-enviar-foto').on('change', function () {
+    const arquivo = this.files[0];
+    this.value = ''; // permite escolher o mesmo arquivo de novo
+    if (!arquivo) return;
+    const $status = $('#p-enviar-status');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(arquivo.type)) return $status.text('Escolha uma foto JPG, PNG ou WebP.').addClass('text-danger');
+    if (arquivo.size > LIMITE_FOTO) return $status.text('A foto passa de 3 MB. Escolha um arquivo menor.').addClass('text-danger');
+    const $botao = $('#btn-enviar-foto').prop('disabled', true);
+    $status.removeClass('text-danger').text(`Enviando ${arquivo.name}...`);
+    fetch('/api/admin/imagens', {
+      method: 'POST',
+      headers: { 'Content-Type': arquivo.type, 'X-Nome-Arquivo': encodeURIComponent(arquivo.name) },
+      body: arquivo
+    })
+      .then(r => r.json().then(j => (r.ok ? j : Promise.reject(j))))
+      .then(r => {
+        $('#p-imagem').val(r.caminho).trigger('input'); // atualiza a prévia
+        $status.text(`Foto enviada: ${r.caminho}`);
+        carregarImagens(); // a foto nova passa a aparecer na lista de imagens do site
+      })
+      .catch(err => $status.text((err && err.erro) || 'Não foi possível enviar a foto.').addClass('text-danger'))
+      .finally(() => $botao.prop('disabled', false));
+  });
+
+  // ---------------------------------------------------------------- Categorias (CRUD completo)
+  let listaCategorias = [];
+  const modalCategoria = new bootstrap.Modal('#modal-categoria');
+  let categoriaEditando = null;
+
+  // READ: busca as categorias e monta a tabela (dados escapados por esc()).
+  function carregarCategorias() {
+    return api('GET', '/api/admin/categorias').then(lista => {
+      listaCategorias = lista;
+      $('#tabela-categorias').html(lista.map(c => `
+        <tr data-linha="${c.id}">
+          <td>${Number(c.ordem)}</td>
+          <td><i class="bi ${esc(c.icone || 'bi-tag')} me-2 text-rs" aria-hidden="true"></i><strong>${esc(c.nome)}</strong></td>
+          <td class="small"><a href="produtos.html?categoria=${encodeURIComponent(c.slug)}" target="_blank" rel="noopener">${esc(c.slug)}</a></td>
+          <td class="small">${Number(c.produtos)} ${Number(c.produtos) === 1 ? 'produto' : 'produtos'}${Number(c.produtos) !== Number(c.ativos) ? ` <span class="text-secondary">(${Number(c.ativos)} ativos)</span>` : ''}</td>
+          <td class="text-end text-nowrap">
+            <button class="btn btn-sm btn-light" data-editar-categoria="${c.id}" aria-label="Editar categoria ${esc(c.nome)}"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-sm btn-light text-danger" data-excluir-categoria="${c.id}" aria-label="Excluir categoria ${esc(c.nome)}"><i class="bi bi-trash3"></i></button>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="5" class="text-secondary">Nenhuma categoria cadastrada.</td></tr>');
+    }).catch(err => $('#tabela-categorias').html(erroTabela(5)(err)));
+  }
+
+  // Mantém as listas de categorias do painel (cadastro de produto, filtros, cupons e campanhas) em dia.
+  function atualizarSelectsCategorias() {
+    return api('GET', '/api/categorias').then(c => {
+      categorias = c;
+      const opcoes = c.map(x => `<option value="${x.id}">${esc(x.nome)}</option>`).join('');
+      $('#p-categoria').html(opcoes);
+      $('#filtro-cat-admin').find('option:not(:first)').remove().end().append(c.map(x => `<option value="${esc(x.slug)}">${esc(x.nome)}</option>`).join(''));
+      $('#c-categoria, #ca-categoria, #rp-categoria').each(function () { $(this).find('option:not(:first)').remove().end().append(opcoes); });
+    });
+  }
+
+  // Mesma regra do servidor (gerarSlug): sem acentos, minúsculas e hífen no lugar de espaços e símbolos.
+  const gerarSlug = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const slugPrevia = () => $('#cat-slug-previa').text(gerarSlug($('#cat-slug').val() || $('#cat-nome').val()) || '...');
+  $('#cat-nome, #cat-slug').on('input', slugPrevia);
+  $('#cat-icone').on('change', function () { $('#cat-icone-previa').attr('class', `bi ${this.value}`); });
+
+  function abrirCategoria(c) {
+    categoriaEditando = c ? c.id : null;
+    const $f = $('#form-categoria');
+    $f[0].reset();
+    limparErros($f);
+    $('#titulo-modal-categoria').text(c ? 'Editar categoria' : 'Nova categoria');
+    if (c) {
+      $('#cat-nome').val(c.nome); $('#cat-slug').val(c.slug); $('#cat-ordem').val(c.ordem);
+      $('#cat-icone').val($(`#cat-icone option[value="${c.icone}"]`).length ? c.icone : 'bi-tag');
+      $('#cat-imagem').val(c.imagem || '');
+    } else {
+      $('#cat-ordem').val(listaCategorias.length + 1);
+    }
+    $('#cat-icone').trigger('change');
+    slugPrevia();
+    modalCategoria.show();
+  }
+  $('#nova-categoria').on('click', () => abrirCategoria(null));
+  $('#tabela-categorias').on('click', '[data-editar-categoria]', function () {
+    abrirCategoria(listaCategorias.find(c => c.id === $(this).data('editarCategoria')));
+  });
+
+  // DELETE: o servidor recusa (409) categorias que ainda têm produtos e explica o motivo.
+  $('#tabela-categorias').on('click', '[data-excluir-categoria]', async function () {
+    const c = listaCategorias.find(x => x.id === $(this).data('excluirCategoria'));
+    if (!(await RS.confirmar({ titulo: 'Excluir categoria?', mensagem: `A categoria "${c.nome}" será excluída. Só é possível excluir categorias sem produtos.`, botao: 'Excluir' }))) return;
+    api('DELETE', `/api/admin/categorias/${c.id}`)
+      .then(r => { aviso(r.mensagem, 'sucesso'); carregarCategorias(); atualizarSelectsCategorias(); })
+      .catch(err => aviso(err.erro, 'erro'));
+  });
+
+  // CREATE (POST) ou UPDATE (PUT), conforme a categoria aberta no formulário.
+  $('#form-categoria').on('submit', function (e) {
+    e.preventDefault();
+    const $f = $(this);
+    limparErros($f);
+    const d = {
+      nome: $('#cat-nome').val().trim(), slug: $('#cat-slug').val().trim(), ordem: $('#cat-ordem').val(),
+      icone: $('#cat-icone').val(), imagem: $('#cat-imagem').val().trim()
+    };
+    // validação no navegador (o servidor valida de novo)
+    if (d.nome.length < 2) return mostrarErros($f, { nome: 'Informe o nome da categoria.' });
+    const req = categoriaEditando ? api('PUT', `/api/admin/categorias/${categoriaEditando}`, d) : api('POST', '/api/admin/categorias', d);
+    req.then(r => {
+      aviso(r.mensagem, 'sucesso');
+      modalCategoria.hide();
+      const id = r.id || categoriaEditando;
+      carregarCategorias().then(() => destacarLinha('#tabela-categorias', id));
+      atualizarSelectsCategorias();
+    }).catch(err => (Object.keys(err.campos).length ? mostrarErros($f, err.campos) : aviso(err.erro, 'erro')));
   });
 
   // ------------------------------------------------------------------ Cupons
@@ -617,9 +756,9 @@ $(function () {
       .catch(err => aviso(err.erro, 'erro'));
   });
 
-  $('#tabela-cupons').on('click', '[data-excluir-cupom]', function () {
+  $('#tabela-cupons').on('click', '[data-excluir-cupom]', async function () {
     const c = cupons.find(x => x.id === $(this).data('excluirCupom'));
-    if (!confirm(`Excluir o cupom ${c.codigo}?\nSe ele já foi usado, será apenas desativado.`)) return;
+    if (!(await RS.confirmar({ titulo: 'Excluir cupom?', mensagem: `O cupom ${c.codigo} será excluído. Se ele já foi usado, será apenas desativado.`, botao: 'Excluir' }))) return;
     api('DELETE', `/api/admin/cupons/${c.id}`).then(r => { aviso(r.mensagem, 'sucesso'); carregarCupons(); }).catch(err => aviso(err.erro, 'erro'));
   });
 
@@ -713,8 +852,8 @@ $(function () {
     api('PATCH', `/api/admin/${$(this).data('ativarPromo')}`, { ativo: this.checked })
       .then(r => { aviso(r.mensagem, 'sucesso'); carregarPromocoes(); }).catch(err => aviso(err.erro, 'erro'));
   });
-  $('[data-painel="promocoes"]').on('click', '[data-excluir-promo]', function () {
-    if (!confirm('Excluir este cadastro? Pedidos já feitos não mudam.')) return;
+  $('[data-painel="promocoes"]').on('click', '[data-excluir-promo]', async function () {
+    if (!(await RS.confirmar({ titulo: 'Excluir cadastro?', mensagem: 'Pedidos já feitos não mudam.', botao: 'Excluir' }))) return;
     api('DELETE', `/api/admin/${ROTAS_PROMO[$(this).data('excluirPromo')]}/${$(this).data('id')}`)
       .then(r => { aviso(r.mensagem, 'sucesso'); carregarPromocoes(); }).catch(err => aviso(err.erro, 'erro'));
   });
@@ -847,8 +986,8 @@ $(function () {
     api('PATCH', `/api/admin/${$(this).data('ativarPromo')}`, { ativo: this.checked })
       .then(r => { aviso(r.mensagem, 'sucesso'); carregarBanners(); }).catch(err => aviso(err.erro, 'erro'));
   });
-  $('[data-painel="banners"]').on('click', '[data-excluir-promo]', function () {
-    if (!confirm('Excluir este banner?')) return;
+  $('[data-painel="banners"]').on('click', '[data-excluir-promo]', async function () {
+    if (!(await RS.confirmar({ titulo: 'Excluir banner?', mensagem: 'O banner sai do carrossel da página inicial.', botao: 'Excluir' }))) return;
     api('DELETE', `/api/admin/banners/${$(this).data('id')}`).then(r => { aviso(r.mensagem, 'sucesso'); carregarBanners(); }).catch(err => aviso(err.erro, 'erro'));
   });
   function abrirBanner(b) {
@@ -938,8 +1077,8 @@ $(function () {
     api('PATCH', `/api/admin/anuncios/${$(this).data('ativarAnuncio')}`, { ativo: this.checked })
       .then(r => { aviso(r.mensagem, 'sucesso'); carregarAnuncios(); }).catch(err => aviso(err.erro, 'erro'));
   });
-  $('#tabela-anuncios').on('click', '[data-excluir-anuncio]', function () {
-    if (!confirm('Excluir este anúncio?')) return;
+  $('#tabela-anuncios').on('click', '[data-excluir-anuncio]', async function () {
+    if (!(await RS.confirmar({ titulo: 'Excluir anúncio?', mensagem: 'O anúncio sai da barra do topo da loja.', botao: 'Excluir' }))) return;
     api('DELETE', `/api/admin/anuncios/${$(this).data('excluirAnuncio')}`)
       .then(r => { aviso(r.mensagem, 'sucesso'); carregarAnuncios(); }).catch(err => aviso(err.erro, 'erro'));
   });
@@ -992,8 +1131,8 @@ $(function () {
     api('PATCH', `/api/admin/avise-me/${$(this).data('avisado')}`, { notificado: Number($(this).data('valor')) === 1 })
       .then(r => { aviso(r.mensagem, 'sucesso'); carregarAviseMe(); }).catch(err => aviso(err.erro, 'erro'));
   });
-  $('#tabela-avise').on('click', '[data-excluir-aviso]', function () {
-    if (!confirm('Excluir este pedido de aviso?')) return;
+  $('#tabela-avise').on('click', '[data-excluir-aviso]', async function () {
+    if (!(await RS.confirmar({ titulo: 'Excluir pedido de aviso?', mensagem: 'O cliente não será mais avisado quando o produto voltar.', botao: 'Excluir' }))) return;
     api('DELETE', `/api/admin/avise-me/${$(this).data('excluirAviso')}`)
       .then(r => { aviso(r.mensagem, 'sucesso'); carregarAviseMe(); }).catch(err => aviso(err.erro, 'erro'));
   });
@@ -1074,9 +1213,9 @@ $(function () {
         </tr>`).join(''));
     }).catch(err => $('#tabela-usuarios').html(erroTabela(7)(err)));
   }
-  $('#tabela-usuarios').on('click', '[data-bloquear]', function () {
+  $('#tabela-usuarios').on('click', '[data-bloquear]', async function () {
     const bloquear = $(this).data('valor') === 1;
-    if (bloquear && !confirm('Bloquear esta conta? O cliente não conseguirá entrar nem fazer pedidos.')) return;
+    if (bloquear && !(await RS.confirmar({ titulo: 'Bloquear conta?', mensagem: 'O cliente sai da conta na hora e não conseguirá entrar nem fazer pedidos até ser desbloqueado.', botao: 'Bloquear' }))) return;
     api('PATCH', `/api/admin/usuarios/${$(this).data('bloquear')}`, { bloqueado: bloquear })
       .then(r => { aviso(r.mensagem, 'sucesso'); carregarUsuarios(); })
       .catch(err => aviso(err.erro, 'erro'));
@@ -1126,8 +1265,8 @@ $(function () {
     .on('click', '[data-lida]', function () {
       api('PATCH', `/api/admin/mensagens/${$(this).data('lida')}`, { lida: $(this).data('valor') === 1 }).then(carregarMensagens);
     })
-    .on('click', '[data-excluir-msg]', function () {
-      if (!confirm('Excluir esta mensagem?')) return;
+    .on('click', '[data-excluir-msg]', async function () {
+      if (!(await RS.confirmar({ titulo: 'Excluir mensagem?', mensagem: 'A mensagem será apagada do painel.', botao: 'Excluir' }))) return;
       api('DELETE', `/api/admin/mensagens/${$(this).data('excluirMsg')}`).then(r => { aviso(r.mensagem, 'sucesso'); carregarMensagens(); });
     });
 

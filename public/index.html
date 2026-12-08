@@ -156,6 +156,17 @@
       </div>
     </section>
 
+    <!-- Vistos recentemente: produtos abertos neste navegador (lista guardada no localStorage) -->
+    <section class="rs-secao pt-0" id="secao-vistos" hidden aria-labelledby="titulo-vistos">
+      <div class="container">
+        <div class="rs-secao-titulo">
+          <div><span class="rs-kicker">Seu histórico</span><h2 id="titulo-vistos">Vistos recentemente</h2></div>
+          <button type="button" class="btn btn-link rs-link-seta p-0" id="limpar-vistos">Limpar histórico</button>
+        </div>
+        <div class="row g-3 g-lg-4 row-cols-2 row-cols-lg-4" id="rs-vistos"></div>
+      </div>
+    </section>
+
     <!-- Compre o visual: camiseta + acessórios com preço de kit -->
     <section class="rs-secao pt-0" id="secao-visual" hidden aria-labelledby="titulo-visual">
       <div class="container" id="rs-visual"></div>

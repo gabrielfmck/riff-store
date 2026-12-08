@@ -76,6 +76,7 @@ CREATE TABLE categorias (
   nome   VARCHAR(60) NOT NULL,
   slug   VARCHAR(60) NOT NULL UNIQUE,
   icone  VARCHAR(40) NULL,
+  imagem VARCHAR(255) NULL,
   ordem  INT NOT NULL DEFAULT 0
 );
 

@@ -1415,6 +1415,8 @@
     if ($('#topo').length) montarCabecalho();
     iniciarCampanha();
     if ($('#rodape').length) montarRodape();
+    avisoCookies();
+    botaoWhatsapp();
     aplicarFotos();
     revelarAoRolar();
     sessaoPronta.then(u => {
@@ -1428,8 +1430,88 @@
     });
   });
 
+  // ------------------------------------------------------------------ Aviso de cookies (LGPD)
+  // A loja usa só cookies e armazenamento essenciais (sessão de login, carrinho, favoritos e
+  // vistos recentemente). O aviso informa isso uma vez; o "Entendi" fica guardado no navegador.
+  const CHAVE_COOKIES = 'riff_cookies_ok';
+  function avisoCookies() {
+    let aceito = false;
+    try { aceito = localStorage.getItem(CHAVE_COOKIES) === '1'; } catch (e) { aceito = true; }
+    if (aceito || $('body').data('pagina') === 'admin') return;
+    const $aviso = $(`
+      <section class="rs-cookies" role="region" aria-label="Aviso de cookies">
+        <i class="bi bi-shield-check" aria-hidden="true"></i>
+        <p class="mb-0">Usamos cookies essenciais para manter seu login e salvar o carrinho e os favoritos neste navegador. Não usamos cookies de propaganda.
+          <a href="privacidade.html">Política de privacidade</a>.</p>
+        <button type="button" class="btn btn-rs btn-sm">Entendi</button>
+      </section>`).appendTo('body');
+    $('body').addClass('com-aviso-cookies');
+    $aviso.find('button').on('click', () => {
+      try { localStorage.setItem(CHAVE_COOKIES, '1'); } catch (e) { /* navegador sem armazenamento: só fecha */ }
+      $aviso.remove();
+      $('body').removeClass('com-aviso-cookies');
+    });
+  }
+
+  // ------------------------------------------------------------------ Botão flutuante de WhatsApp
+  // Usa o número cadastrado nas configurações do painel. Fica fora do painel e da finalização da compra,
+  // onde atrapalharia o preenchimento do formulário.
+  function botaoWhatsapp() {
+    if (['admin', 'checkout', 'login', 'recuperar'].includes($('body').data('pagina'))) return;
+    configuracoes.then(c => {
+      const numero = c && c.whatsapp ? String(c.whatsapp).replace(/\D/g, '') : '';
+      if (numero.length < 10) return;
+      const texto = encodeURIComponent('Olá! Vim pelo site da Riff Store e tenho uma dúvida.');
+      $(`<a class="rs-whatsapp" href="https://wa.me/55${numero}?text=${texto}" target="_blank" rel="noopener" aria-label="Falar com a Riff Store pelo WhatsApp (abre em nova aba)">
+           <i class="bi bi-whatsapp" aria-hidden="true"></i><span class="rs-whatsapp-texto">Fale conosco</span>
+         </a>`).appendTo('body');
+    });
+  }
+
+  // ------------------------------------------------------------------ Janela de confirmação
+  // Substitui o confirm() do navegador por um modal no visual da loja. Devolve uma Promise:
+  // true quando a pessoa confirma e false quando cancela, fecha no X, aperta Esc ou clica fora.
+  // Uso: if (!(await confirmar({ titulo, mensagem, botao: 'Excluir' }))) return;
+  function confirmar({ titulo = 'Confirmar', mensagem = '', botao = 'Confirmar', perigo = true } = {}) {
+    let $m = $('#rs-confirmar');
+    if (!$m.length) {
+      $m = $(`
+        <div class="modal fade rs-confirmar" id="rs-confirmar" tabindex="-1" aria-labelledby="rs-confirmar-titulo" aria-describedby="rs-confirmar-texto" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+              <div class="modal-body text-center p-4">
+                <div class="rs-confirmar-icone" aria-hidden="true"><i class="bi"></i></div>
+                <h2 class="h3 mb-2" id="rs-confirmar-titulo"></h2>
+                <p class="text-secondary mb-0" id="rs-confirmar-texto"></p>
+              </div>
+              <div class="modal-footer justify-content-center border-0 pt-0 pb-4 gap-2">
+                <button type="button" class="btn btn-rs-sec" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn" data-confirmar></button>
+              </div>
+            </div>
+          </div>
+        </div>`).appendTo('body');
+    }
+    // Texto entra com .text(): o conteúdo vindo do banco (ex.: nome do produto) nunca vira HTML.
+    $m.find('#rs-confirmar-titulo').text(titulo);
+    $m.find('#rs-confirmar-texto').text(mensagem);
+    $m.find('.rs-confirmar-icone').toggleClass('perigo', perigo)
+      .find('i').attr('class', `bi ${perigo ? 'bi-exclamation-triangle' : 'bi-question-circle'}`);
+    const $ok = $m.find('[data-confirmar]').text(botao).attr('class', 'btn btn-rs');
+    const modal = bootstrap.Modal.getOrCreateInstance($m[0]);
+    return new Promise(resolve => {
+      let resposta = false;
+      $ok.off('click').on('click', () => { resposta = true; modal.hide(); });
+      $m.off('hidden.bs.modal').one('hidden.bs.modal', () => resolve(resposta));
+      // O foco começa em "Cancelar": Enter por engano não exclui nada.
+      $m.off('shown.bs.modal').one('shown.bs.modal', () => $m.find('[data-bs-dismiss]').trigger('focus'));
+      modal.show();
+    });
+  }
+
   // API pública usada pelos scripts de cada página
   window.RS = {
+    confirmar,
     api, moeda, data, dataHora, esc, parametro, aviso, carrinho, favoritos, botaoFavorito, atualizarFavoritos, cupom, cep, calcularCarrinho, sincronizarCarrinho,
     estrelas, selos, estoqueDe, parcelas, linhaDoTempoPedido, linhasPromocoes, dicaProgressivo, voarParaCarrinho, cardProduto, blocoPreco, esqueletosCards, abrirVisualizacao, registrarProdutos, montarContagem, atualizarContagensMini,
     mostrarErros, limparErros, regex, cpfValido, sessao: () => sessaoPronta, exigirLogin, configuracoes: () => configuracoes,

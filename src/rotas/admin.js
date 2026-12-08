@@ -125,6 +125,110 @@ router.get('/imagens', async (req, res) => {
   res.json(imagens.map(caminho => ({ caminho, pasta: caminho.split('/').slice(1, -1).join('/') })));
 });
 
+// ------------------------------------------------------------------ Envio de foto (CREATE de arquivo)
+// POST /api/admin/imagens: o navegador manda o arquivo puro no corpo (Content-Type image/jpeg, png ou webp)
+// e o nome original no cabeçalho X-Nome-Arquivo. O arquivo vai para public/img/enviadas/ e a resposta
+// devolve o caminho, que o formulário coloca no campo de imagem do produto.
+// Segurança: limite de 3 MB, só JPG/PNG/WebP conferidos pelos primeiros bytes do arquivo (não pela
+// extensão, que o usuário pode trocar), nome gerado pelo servidor e nada de SVG (que pode conter script).
+const PASTA_ENVIADAS = path.join(PASTA_IMG, 'enviadas');
+const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
+
+function tipoPelosBytes(b) {
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpg';
+  if (b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
+  if (b.length > 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') return 'webp';
+  return null;
+}
+
+router.post('/imagens', express.raw({ type: TIPOS_FOTO, limit: '3mb' }), async (req, res) => {
+  const ext = Buffer.isBuffer(req.body) ? tipoPelosBytes(req.body) : null;
+  if (!ext) return res.status(400).json({ erro: 'Envie uma foto JPG, PNG ou WebP de até 3 MB.' });
+
+  // Nome legível a partir do arquivo original + carimbo de tempo, para nunca sobrescrever outra foto.
+  let original = '';
+  try { original = decodeURIComponent(req.get('X-Nome-Arquivo') || ''); } catch { original = ''; }
+  const base = gerarSlug(original.replace(/\.[^.]*$/, '')).slice(0, 60) || 'foto';
+  const nome = `${base}-${Date.now().toString(36)}.${ext}`;
+
+  await fs.mkdir(PASTA_ENVIADAS, { recursive: true });
+  await fs.writeFile(path.join(PASTA_ENVIADAS, nome), req.body, { flag: 'wx' });
+  res.status(201).json({ mensagem: 'Foto enviada!', caminho: `img/enviadas/${nome}` });
+});
+
+// ------------------------------------------------------------------ Categorias (CRUD completo)
+// READ: lista as categorias com a quantidade de produtos de cada uma (ativos e no total).
+router.get('/categorias', async (req, res) => {
+  const [linhas] = await db.query(
+    `SELECT c.*, COUNT(p.id) AS produtos, COALESCE(SUM(p.ativo = 1), 0) AS ativos
+       FROM categorias c LEFT JOIN produtos p ON p.categoria_id = c.id
+      GROUP BY c.id ORDER BY c.ordem, c.nome`
+  );
+  res.json(linhas);
+});
+
+// Valida o formulário de categoria e devolve as colunas prontas para o INSERT/UPDATE.
+function lerCategoria(body) {
+  const c = {
+    nome: texto(body.nome, 60),
+    slug: gerarSlug(texto(body.slug, 60) || texto(body.nome, 60)).slice(0, 60),
+    icone: texto(body.icone, 40) || 'bi-tag',
+    imagem: texto(body.imagem, 255) || null,
+    ordem: parseInt(body.ordem, 10) || 0
+  };
+  const erros = {};
+  if (c.nome.length < 2) erros.nome = 'Informe o nome da categoria.';
+  if (!c.slug) erros.slug = 'Informe o endereço (slug) da categoria.';
+  // O ícone vira uma classe CSS do Bootstrap Icons: só letras minúsculas, números e hífen.
+  if (!/^bi-[a-z0-9-]{1,36}$/.test(c.icone)) erros.icone = 'Use o nome de um ícone do Bootstrap Icons (ex.: bi-tag).';
+  if (c.imagem && !IMAGEM_LOCAL.test(c.imagem)) erros.imagem = 'Use uma imagem da pasta img/ (ex.: img/fotos/cds-caixa.jpg).';
+  return { c, erros };
+}
+
+// Endereço repetido viola a chave UNIQUE da coluna slug.
+const erroSlugCategoria = res => res.status(409).json({ erro: 'Já existe uma categoria com esse endereço.', campos: { slug: 'Endereço já usado por outra categoria.' } });
+
+// CREATE
+router.post('/categorias', async (req, res) => {
+  const { c, erros } = lerCategoria(req.body);
+  if (Object.keys(erros).length) return res.status(400).json({ erro: 'Verifique os campos destacados.', campos: erros });
+  try {
+    const [r] = await db.query('INSERT INTO categorias SET ?', [c]);
+    res.status(201).json({ mensagem: 'Categoria cadastrada!', id: r.insertId });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') return erroSlugCategoria(res);
+    throw err;
+  }
+});
+
+// UPDATE
+router.put('/categorias/:id', async (req, res) => {
+  const { c, erros } = lerCategoria(req.body);
+  if (Object.keys(erros).length) return res.status(400).json({ erro: 'Verifique os campos destacados.', campos: erros });
+  try {
+    const [r] = await db.query('UPDATE categorias SET ? WHERE id = ?', [c, parseInt(req.params.id, 10) || 0]);
+    if (!r.affectedRows) return res.status(404).json({ erro: 'Categoria não encontrada.' });
+    res.json({ mensagem: 'Categoria atualizada!' });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') return erroSlugCategoria(res);
+    throw err;
+  }
+});
+
+// DELETE: só categorias sem produtos. Com produtos, a chave estrangeira impediria a exclusão,
+// então a resposta explica o que fazer (mover os produtos para outra categoria antes).
+router.delete('/categorias/:id', async (req, res) => {
+  const id = parseInt(req.params.id, 10) || 0;
+  const [[{ total }]] = await db.query('SELECT COUNT(*) AS total FROM produtos WHERE categoria_id = ?', [id]);
+  if (total) {
+    return res.status(409).json({ erro: `Esta categoria tem ${total} ${total === 1 ? 'produto' : 'produtos'}. Mova-os para outra categoria antes de excluir.` });
+  }
+  const [r] = await db.query('DELETE FROM categorias WHERE id = ?', [id]);
+  if (!r.affectedRows) return res.status(404).json({ erro: 'Categoria não encontrada.' });
+  limparCachesPromocoes();
+  res.json({ mensagem: 'Categoria excluída.' });
+});
+
 // ------------------------------------------------------------------ Produtos (CRUD completo)
 // READ: lista todos os produtos, inclusive os desativados (a loja mostra só os ativos).
 router.get('/produtos', async (req, res) => {

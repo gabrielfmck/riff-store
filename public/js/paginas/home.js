@@ -120,8 +120,10 @@ $(function () {
 
   // ------------------------------------------------------------------ Categorias em mosaico
   api('GET', '/api/categorias').then(cats => {
-    $('#rs-categorias').html(cats.map(c => {
-      const [foto, reserva, frase] = fotosCategoria[c.slug] || ['', 'img/site/sem-imagem.svg', ''];
+    // O mosaico tem 5 posições (a primeira, grande); as demais categorias seguem no menu e nos filtros.
+    $('#rs-categorias').html(cats.slice(0, 5).map(c => {
+      // Categoria nova cadastrada no painel: usa a foto escolhida lá (ou a imagem neutra).
+      const [foto, reserva, frase] = fotosCategoria[c.slug] || ['', c.imagem || 'img/site/sem-imagem.svg', ''];
       return `
         <a class="rs-cat" href="produtos.html?categoria=${esc(c.slug)}">
           <span class="rs-cat-bg" data-bg-foto="${foto}" style="background-image:url('${reserva}')"></span>
@@ -220,6 +222,26 @@ $(function () {
   // ------------------------------------------------------------------ Lançamentos
   esqueletos($('#rs-novos'), 4);
   api('GET', '/api/produtos', { ordem: 'novos', limite: 4 }).then(r => grade($('#rs-novos'), r.produtos));
+
+  // ------------------------------------------------------------------ Vistos recentemente
+  // A página do produto grava os ids abertos em localStorage (riff_vistos, o mais recente primeiro).
+  // Aqui a lista é conferida na API (preço e estoque atuais) e mostrada na mesma ordem.
+  const CHAVE_VISTOS = 'riff_vistos';
+  function lerVistos() { try { return (JSON.parse(localStorage.getItem(CHAVE_VISTOS)) || []).map(Number).filter(Boolean); } catch (e) { return []; } }
+  const vistos = lerVistos().slice(0, 4);
+  if (vistos.length) {
+    api('GET', '/api/produtos', { ids: vistos.join(','), limite: 4 }).then(r => {
+      const porId = new Map(r.produtos.map(p => [p.id, p]));
+      const lista = vistos.map(id => porId.get(id)).filter(Boolean); // produtos excluídos ou inativos saem da lista
+      if (!lista.length) return;
+      grade($('#rs-vistos'), lista);
+      $('#secao-vistos').prop('hidden', false);
+    }).catch(() => {});
+  }
+  $('#limpar-vistos').on('click', () => {
+    try { localStorage.removeItem(CHAVE_VISTOS); } catch (e) { /* ignora */ }
+    $('#secao-vistos').prop('hidden', true);
+  });
 
   // ------------------------------------------------------------------ Ofertas com contagem regressiva
   esqueletos($('#rs-ofertas'), 4);

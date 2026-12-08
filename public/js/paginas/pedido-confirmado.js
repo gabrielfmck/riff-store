@@ -162,4 +162,8 @@ $(function () {
       .then(r => { aviso(r.mensagem, 'sucesso'); carregar(); })
       .catch(err => { aviso(err.erro, 'erro'); carregar(); });
   });
+
+  // Comprovante: abre a janela de impressão do navegador (dá para salvar em PDF).
+  // O CSS de impressão (@media print) esconde cabeçalho, rodapé, botões e avisos.
+  $('#imprimir-pedido').on('click', () => window.print());
 });

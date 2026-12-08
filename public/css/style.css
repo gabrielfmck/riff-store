@@ -2123,3 +2123,71 @@ h1, h2, h3, .rs-produto-nome, .rs-item-nome, .rs-pedido-topo { overflow-wrap: br
   .rs-vr-foto { max-width: min(100%, 70vh); margin-inline: auto; }
   .rs-lightbox #lightbox-img { max-height: calc(100vh - 4rem); }
 }
+
+/* Janela de confirmação (RS.confirmar): substitui o confirm() do navegador nas exclusões. */
+.rs-confirmar .modal-content { border: 0; border-radius: 18px; box-shadow: var(--rs-sombra-forte); }
+.rs-confirmar-icone { width: 64px; height: 64px; margin: 0 auto 1rem; border-radius: 50%; display: grid; place-items: center; font-size: 1.8rem; background: var(--rs-cinza-claro); color: var(--rs-texto); }
+.rs-confirmar-icone.perigo { background: #fde7e7; color: var(--rs-vermelho); }
+.rs-confirmar h2 { font-size: 2rem; }
+
+/* Painel: a linha recém-cadastrada ou editada fica amarelada por alguns segundos. */
+@keyframes linhaNova { from { background-color: #fff3bf; } to { background-color: transparent; } }
+.rs-tabela tr.rs-linha-nova > td { animation: linhaNova 3s ease-out; }
+@media (prefers-reduced-motion: reduce) { .rs-tabela tr.rs-linha-nova > td { animation: none; background-color: #fff8db; } }
+
+/* ==================================================================== Recursos da véspera
+   Aviso de cookies, WhatsApp flutuante e comprovante impresso do pedido. */
+
+/* ------------------------------------------------------------------ Aviso de cookies (LGPD) */
+.rs-cookies {
+  position: fixed; left: 1rem; bottom: 1rem; z-index: 1080; max-width: 440px;
+  display: flex; align-items: center; gap: .9rem;
+  background: var(--rs-preto); color: #e6e6e6; border-radius: 14px; padding: .9rem 1rem;
+  box-shadow: var(--rs-sombra-forte); border-left: 4px solid var(--rs-vermelho-vivo); font-size: .85rem; line-height: 1.45;
+  animation: entrarToast .35s cubic-bezier(.2, 1, .3, 1) both;
+}
+.rs-cookies > i { font-size: 1.5rem; color: var(--rs-vermelho-claro); flex-shrink: 0; }
+.rs-cookies a { color: #ff8a8e; font-weight: 600; text-decoration: underline; }
+.rs-cookies .btn { flex-shrink: 0; box-shadow: none; }
+@media (max-width: 575.98px) {
+  /* Celular: faixa compacta (sem o ícone), com o botão ao lado do texto. */
+  .rs-cookies { left: .5rem; right: .5rem; bottom: .5rem; max-width: none; padding: .7rem .8rem; gap: .7rem; font-size: .76rem; line-height: 1.4; }
+  .rs-cookies > i { display: none; }
+}
+/* Na página do produto (celular), o aviso fica acima da barra fixa de compra. */
+body.com-barra-compra .rs-cookies { bottom: calc(76px + .5rem); }
+@media (min-width: 992px) { body.com-barra-compra .rs-cookies { bottom: 1rem; } }
+
+/* ------------------------------------------------------------------ WhatsApp flutuante */
+.rs-whatsapp {
+  position: fixed; right: 1rem; bottom: 1rem; z-index: 1070;
+  display: inline-flex; align-items: center; gap: .5rem; height: 54px; padding: 0 1.1rem 0 .95rem;
+  border-radius: 999px; background: #1f9d55; color: #fff; font-weight: 700; font-size: .92rem;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .25); transition: transform var(--rs-transicao), background var(--rs-transicao);
+}
+.rs-whatsapp i { font-size: 1.55rem; }
+.rs-whatsapp:hover, .rs-whatsapp:focus-visible { color: #fff; background: #17803f; transform: translateY(-3px); }
+/* Celular: só o ícone, para não cobrir o conteúdo. */
+@media (max-width: 767.98px) {
+  .rs-whatsapp { width: 52px; height: 52px; padding: 0; justify-content: center; right: .75rem; bottom: .75rem; }
+  .rs-whatsapp-texto { display: none; }
+  body.com-barra-compra .rs-whatsapp { bottom: calc(76px + .75rem); }
+  body.com-aviso-cookies .rs-whatsapp { display: none; } /* volta depois do "Entendi" */
+}
+/* Os avisos (toasts) sobem para não ficar atrás do botão. */
+body:has(.rs-whatsapp) .rs-toasts { bottom: 5.25rem; }
+@media (prefers-reduced-motion: reduce) { .rs-whatsapp, .rs-cookies { transition: none; animation: none; } }
+
+/* ------------------------------------------------------------------ Comprovante impresso */
+.rs-so-impressao { display: none; }
+@media print {
+  @page { margin: 14mm; }
+  body { background: #fff !important; }
+  #topo, #rodape, .rs-aviso, .rs-campanha-faixa, .rs-header, .rs-footer, .rs-toasts, .rs-cookies, .rs-whatsapp,
+  .skip-link, .btn, .rs-barra-compra, .offcanvas, .modal { display: none !important; }
+  .rs-so-impressao { display: block !important; border-bottom: 2px solid #000; padding-bottom: .5rem; }
+  .rs-painel, .rs-resumo { border: 1px solid #ccc !important; box-shadow: none !important; background: #fff !important; position: static !important; break-inside: avoid; }
+  .rs-sucesso-icone { animation: none; width: 56px; height: 56px; font-size: 1.8rem; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  main { padding: 0 !important; }
+  a { color: #000 !important; text-decoration: none !important; }
+}

@@ -49,7 +49,7 @@ const ORDENACOES = {
 // GET /api/categorias
 router.get('/categorias', async (req, res) => {
   const [linhas] = await db.query(
-    `SELECT c.id, c.nome, c.slug, c.icone, COUNT(p.id) AS total
+    `SELECT c.id, c.nome, c.slug, c.icone, c.imagem, COUNT(p.id) AS total
        FROM categorias c
        LEFT JOIN produtos p ON p.categoria_id = c.id AND p.ativo = 1
       GROUP BY c.id ORDER BY c.ordem`

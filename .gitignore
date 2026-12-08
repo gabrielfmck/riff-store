@@ -3,3 +3,6 @@ node_modules/
 *.log
 .DS_Store
 .cache/
+
+# Fotos enviadas pelo painel (dados de uso local, não fazem parte do projeto)
+public/img/enviadas/

@@ -112,6 +112,8 @@ app.use((req, res) => res.status(404).sendFile(path.join(__dirname, 'public', '4
 // Tratamento de erros: orienta sobre o banco ou devolve uma mensagem genérica.
 app.use((err, req, res, next) => {
   if (err.type === 'entity.parse.failed') return res.status(400).json({ erro: 'Dados inválidos.' });
+  // Corpo maior que o limite (ex.: foto acima de 3 MB no envio de imagem do painel).
+  if (err.type === 'entity.too.large') return res.status(413).json({ erro: 'Arquivo grande demais. Envie uma imagem de até 3 MB.' });
   const databaseError = databaseErrorMessage(err);
   console.error(databaseError || err);
   if (res.headersSent) return next(err);

@@ -182,7 +182,7 @@ $(function () {
   $('#cep-carrinho').on('input', () => erroCep(''));
 
   $('#esvaziar').on('click', () => {
-    if (confirm('Remover todos os itens do carrinho?')) carrinho.limpar();
+    RS.confirmar({ titulo: 'Esvaziar o carrinho?', mensagem: 'Todos os itens serão removidos.', botao: 'Esvaziar' }).then(ok => { if (ok) carrinho.limpar(); });
   });
 
   $(document).on('carrinho:alterado', desenhar);

@@ -503,6 +503,10 @@ async function atualizarBanco() {
     );
   }
   // Imagem opcional ao lado do texto do banner (telas grandes).
+  // Foto opcional da categoria no mosaico da página inicial (cadastrada pelo painel).
+  if (!(await colunaExiste('categorias', 'imagem'))) {
+    await pool.query('ALTER TABLE categorias ADD COLUMN imagem VARCHAR(255) NULL AFTER icone');
+  }
   if (!(await colunaExiste('banners', 'imagem_lateral'))) {
     await pool.query('ALTER TABLE banners ADD COLUMN imagem_lateral VARCHAR(255) NULL AFTER imagem_alt');
   }

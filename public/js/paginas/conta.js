@@ -121,13 +121,13 @@ $(function () {
   }
 
   // Cancelar: o servidor confere de novo se o pedido é desta conta e se ainda não foi enviado.
-  $('#lista-pedidos').on('click', '[data-cancelar-pedido]', function () {
+  $('#lista-pedidos').on('click', '[data-cancelar-pedido]', async function () {
     const pedido = pedidos.find(p => p.id === Number($(this).data('cancelarPedido')));
     const numero = `#${String(pedido.id).padStart(4, '0')}`;
     const consequencia = pedido.situacao_pagamento === 'aprovado'
       ? 'O valor pago será estornado (simulação).'
       : 'Nenhum valor foi cobrado.';
-    if (!confirm(`Cancelar o pedido ${numero}?\n${consequencia} Os itens voltam ao estoque e o cancelamento não pode ser desfeito.`)) return;
+    if (!(await RS.confirmar({ titulo: `Cancelar o pedido ${numero}?`, mensagem: `${consequencia} Os itens voltam ao estoque e o cancelamento não pode ser desfeito.`, botao: 'Cancelar pedido' }))) return;
     $(this).prop('disabled', true);
     api('POST', `/api/pedidos/${pedido.id}/cancelar`)
       .then(r => { aviso(r.mensagem, 'sucesso'); carregarPedidos(); carregarCashback(); })
@@ -229,8 +229,8 @@ $(function () {
     .on('click', '[data-padrao-endereco]', function () {
       api('PATCH', `/api/enderecos/${$(this).data('padraoEndereco')}/padrao`).then(r => { aviso(r.mensagem, 'sucesso'); carregarEnderecos(); }).catch(err => aviso(err.erro, 'erro'));
     })
-    .on('click', '[data-excluir-endereco]', function () {
-      if (!confirm('Excluir este endereço?')) return;
+    .on('click', '[data-excluir-endereco]', async function () {
+      if (!(await RS.confirmar({ titulo: 'Excluir endereço?', mensagem: 'O endereço sai da sua conta. Pedidos já feitos não mudam.', botao: 'Excluir' }))) return;
       api('DELETE', `/api/enderecos/${$(this).data('excluirEndereco')}`).then(r => { aviso(r.mensagem, 'sucesso'); carregarEnderecos(); }).catch(err => aviso(err.erro, 'erro'));
     });
 

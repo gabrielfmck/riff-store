@@ -27,6 +27,7 @@
         <a class="nav-link" href="#dashboard" data-secao="dashboard"><i class="bi bi-speedometer2"></i> Dashboard</a>
         <a class="nav-link" href="#relatorios" data-secao="relatorios"><i class="bi bi-graph-up"></i> Relatórios</a>
         <a class="nav-link" href="#produtos" data-secao="produtos"><i class="bi bi-box-seam"></i> Produtos <span class="badge rounded-pill rs-badge-alerta" id="badge-estoque" hidden></span></a>
+        <a class="nav-link" href="#categorias" data-secao="categorias"><i class="bi bi-grid"></i> Categorias</a>
         <a class="nav-link" href="#cupons" data-secao="cupons"><i class="bi bi-ticket-perforated"></i> Cupons</a>
         <a class="nav-link" href="#promocoes" data-secao="promocoes"><i class="bi bi-percent"></i> Promoções</a>
         <a class="nav-link" href="#banners" data-secao="banners"><i class="bi bi-images"></i> Banners</a>
@@ -212,6 +213,24 @@
       </section>
 
       <!-- Cupons -->
+      <!-- Categorias (CRUD completo) -->
+      <section data-painel="categorias" hidden>
+        <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-4">
+          <div><span class="rs-kicker">Catálogo</span><h1>Categorias</h1></div>
+          <button class="btn btn-rs" type="button" id="nova-categoria"><i class="bi bi-plus-lg me-1"></i> Nova categoria</button>
+        </div>
+        <p class="small text-secondary">As categorias aparecem no menu "Produtos", nos filtros da loja e no cadastro de produtos. Só é possível excluir uma categoria sem produtos.</p>
+        <div class="rs-cartao">
+          <div class="table-responsive">
+            <table class="table rs-tabela align-middle">
+              <caption class="visually-hidden">Categorias da loja</caption>
+              <thead><tr><th scope="col">Ordem</th><th scope="col">Categoria</th><th scope="col">Endereço</th><th scope="col">Produtos</th><th scope="col" class="text-end">Ações</th></tr></thead>
+              <tbody id="tabela-categorias"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <section data-painel="cupons" hidden>
         <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-4">
           <div><span class="rs-kicker">Promoções</span><h1>Cupons</h1></div>
@@ -438,6 +457,10 @@
                 <button class="btn btn-outline-secondary" type="button" data-escolher-imagem="p-imagem" aria-expanded="false" aria-controls="seletor-imagens"><i class="bi bi-images" aria-hidden="true"></i><span class="visually-hidden">Escolher imagem principal</span></button>
               </div><datalist id="lista-imagens"></datalist>
               <div class="invalid-feedback"></div>
+              <!-- Envio de foto do computador: o arquivo vai para img/enviadas/ e o caminho entra no campo acima -->
+              <input type="file" id="p-enviar-foto" accept="image/jpeg,image/png,image/webp" hidden>
+              <button type="button" class="btn btn-outline-dark btn-sm w-100 mt-2" id="btn-enviar-foto"><i class="bi bi-upload me-1" aria-hidden="true"></i> Enviar foto do computador</button>
+              <div class="form-text" id="p-enviar-status" aria-live="polite">JPG, PNG ou WebP de até 3 MB.</div>
               <div class="ratio ratio-1x1 rounded-4 overflow-hidden bg-rs-cinza mt-2"><img id="p-previa" src="img/site/sem-imagem.svg" alt="Prévia da imagem" style="object-fit:cover"></div>
               <label class="form-label mt-3" for="p-galeria">Imagens extras <span class="fw-normal text-secondary">(separadas por vírgula)</span></label>
               <div class="input-group">
@@ -546,6 +569,39 @@
   </div>
 
   <!-- Modal de cadastro/edição de anúncio -->
+  <!-- Modal de cadastro/edição de categoria -->
+  <div class="modal fade" id="modal-categoria" tabindex="-1" aria-labelledby="titulo-modal-categoria" aria-hidden="true">
+    <div class="modal-dialog">
+      <form class="modal-content" id="form-categoria" novalidate>
+        <div class="modal-header">
+          <h2 class="modal-title h3" id="titulo-modal-categoria">Nova categoria</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-12"><label class="form-label" for="cat-nome">Nome *</label><input class="form-control" id="cat-nome" name="nome" maxlength="60" required><div class="invalid-feedback"></div></div>
+            <div class="col-md-8"><label class="form-label" for="cat-slug">Endereço (slug)</label><input class="form-control" id="cat-slug" name="slug" maxlength="60" placeholder="gerado a partir do nome" aria-describedby="cat-slug-ajuda"><div class="invalid-feedback"></div><div class="form-text" id="cat-slug-ajuda">Usado no link: produtos.html?categoria=<strong id="cat-slug-previa">...</strong></div></div>
+            <div class="col-md-4"><label class="form-label" for="cat-ordem">Ordem</label><input class="form-control" id="cat-ordem" name="ordem" type="number" step="1" value="0"></div>
+            <div class="col-md-6"><label class="form-label" for="cat-icone">Ícone</label><select class="form-select" id="cat-icone" name="icone"><option value="bi-tag">Etiqueta</option><option value="bi-vinyl">Disco</option><option value="bi-disc">CD</option><option value="bi-image">Pôster</option><option value="bi-bag">Sacola</option><option value="bi-music-note-beamed">Nota musical</option><option value="bi-headphones">Fone de ouvido</option><option value="bi-gift">Presente</option><option value="bi-star">Estrela</option><option value="bi-cup-hot">Caneca</option></select><div class="invalid-feedback"></div></div>
+            <div class="col-md-6"><span class="form-label d-block">Prévia do ícone</span><span class="fs-3" aria-hidden="true"><i class="bi bi-tag" id="cat-icone-previa"></i></span></div>
+            <div class="col-12">
+              <label class="form-label" for="cat-imagem">Foto no mosaico da página inicial <span class="fw-normal text-secondary">(opcional)</span></label>
+              <div class="input-group">
+                <input class="form-control" id="cat-imagem" name="imagem" placeholder="img/fotos/arquivo.jpg" list="lista-imagens">
+                <button class="btn btn-outline-secondary" type="button" data-escolher-imagem="cat-imagem" aria-expanded="false" aria-controls="seletor-imagens"><i class="bi bi-images" aria-hidden="true"></i><span class="visually-hidden">Escolher foto da categoria</span></button>
+              </div>
+              <div class="invalid-feedback"></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-rs-sec" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-rs">Salvar categoria</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="modal fade" id="modal-anuncio" tabindex="-1" aria-labelledby="titulo-modal-anuncio" aria-hidden="true">
     <div class="modal-dialog modal-lg">
       <form class="modal-content" id="form-anuncio" novalidate>
