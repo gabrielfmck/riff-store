@@ -29,6 +29,9 @@ const SELECT_PRODUTO = `
 // Preço que vale agora (promoção do produto ou campanha, o menor), calculado no SQL
 const PRECO_ATUAL = `(${PRECO_VIGENTE_SQL})`;
 
+// No LIKE, % e _ são curingas: escapados, eles são procurados como texto comum (ex.: busca por "100%").
+const escaparLike = s => s.replace(/[\\%_]/g, c => '\\' + c);
+
 // ORDER BY utiliza esta lista de opções permitidas: o nome recebido na URL nunca entra diretamente no SQL.
 const ORDENACOES = {
   relevancia: `p.destaque DESC, (p.estoque > 0) DESC, total_avaliacoes DESC, p.id`,
@@ -73,7 +76,8 @@ router.get('/produtos', async (req, res) => {
   const busca = texto(req.query.busca, 80);
   if (busca) {
     condicoes.push('(p.nome LIKE ? OR p.banda LIKE ? OR c.nome LIKE ?)');
-    params.push(`%${busca}%`, `%${busca}%`, `%${busca}%`);
+    const termoBusca = `%${escaparLike(busca)}%`;
+    params.push(termoBusca, termoBusca, termoBusca);
   }
   const categoria = texto(req.query.categoria, 60);
   if (categoria) {
@@ -116,7 +120,8 @@ router.get('/produtos', async (req, res) => {
   }
 
   const where = `WHERE ${condicoes.join(' AND ')}`;
-  const ordem = ORDENACOES[req.query.ordem] || ORDENACOES.relevancia;
+  // Object.hasOwn aceita só as chaves da lista; nomes herdados (ex.: ?ordem=constructor) caem no padrão.
+  const ordem = Object.hasOwn(ORDENACOES, req.query.ordem) ? ORDENACOES[req.query.ordem] : ORDENACOES.relevancia;
   // LIMIT define quantos itens retornam, e OFFSET pula os itens das páginas anteriores.
   const limite = Math.min(Math.max(parseInt(req.query.limite, 10) || 12, 1), 48);
   const pagina = Math.max(parseInt(req.query.pagina, 10) || 1, 1);
@@ -146,7 +151,7 @@ router.get('/produtos', async (req, res) => {
 router.get('/busca/sugestoes', async (req, res) => {
   const q = texto(req.query.q, 60);
   if (q.length < 2) return res.json({ termo: q, produtos: [], bandas: [], categorias: [], total: 0 });
-  const termo = `%${q}%`;
+  const termo = `%${escaparLike(q)}%`;
   const ONDE = `p.ativo = 1 AND (p.nome LIKE ? OR p.banda LIKE ? OR c.nome LIKE ?)`;
   const [[{ total }]] = await db.query(
     `SELECT COUNT(*) AS total FROM produtos p JOIN categorias c ON c.id = p.categoria_id WHERE ${ONDE}`, [termo, termo, termo]
@@ -155,7 +160,7 @@ router.get('/busca/sugestoes', async (req, res) => {
   const [linhas] = await db.query(
     `${SELECT_PRODUTO} WHERE ${ONDE}
       ORDER BY (p.nome LIKE ?) DESC, (p.banda LIKE ?) DESC, (p.estoque > 0) DESC, p.destaque DESC, p.nome LIMIT 6`,
-    [termo, termo, termo, `${q}%`, `${q}%`]
+    [termo, termo, termo, `${escaparLike(q)}%`, `${escaparLike(q)}%`]
   );
   const [bandas] = await db.query(
     `SELECT banda AS nome, COUNT(*) AS total FROM produtos

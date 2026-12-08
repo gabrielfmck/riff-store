@@ -1290,7 +1290,8 @@
     configuracoes.then(c => {
       if (!c) return;
       const redes = [['instagram', 'bi-instagram', 'Instagram'], ['facebook', 'bi-facebook', 'Facebook'], ['youtube', 'bi-youtube', 'YouTube'], ['whatsapp', 'bi-whatsapp', 'WhatsApp']];
-      $('#rs-redes-rodape').html(redes.filter(([k]) => c[k]).map(([k, i, n]) => {
+      // Só links https viram ícones de rede social (o painel também recusa outros endereços).
+      $('#rs-redes-rodape').html(redes.filter(([k]) => c[k] && (k === 'whatsapp' || /^https:\/\//.test(c[k]))).map(([k, i, n]) => {
         const url = k === 'whatsapp' ? `https://wa.me/55${c[k].replace(/\D/g, '')}` : c[k];
         return `<a href="${esc(url)}" target="_blank" rel="noopener" aria-label="${n} da Riff Store"><i class="bi ${i}"></i></a>`;
       }).join(''));

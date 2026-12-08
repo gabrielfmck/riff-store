@@ -4,11 +4,23 @@
  * Produtos vendidos mantêm seu histórico quando deixam de aparecer na vitrine.
  */
 // Rotas do painel administrativo. Todas exigem um usuário com perfil "admin".
+//
+// CRUD (Create, Read, Update, Delete) em REST: cada operação usa um verbo HTTP e um comando SQL.
+//   GET    /api/admin/produtos      -> Read   (SELECT)  lista os registros
+//   POST   /api/admin/produtos      -> Create (INSERT)  cadastra; responde 201 com o id criado
+//   PUT    /api/admin/produtos/:id  -> Update (UPDATE)  substitui todos os campos do registro
+//   PATCH  /api/admin/produtos/:id  -> Update parcial   muda só um ou dois campos (estoque, ativo...)
+//   DELETE /api/admin/produtos/:id  -> Delete (DELETE)  exclui, ou só desativa se houver histórico
+// Regras seguidas em todas as rotas:
+//   - os valores vão para o SQL como parâmetros (?), nunca concatenados: isso impede SQL Injection;
+//   - os dados do formulário são validados no servidor (a validação do navegador pode ser burlada);
+//   - os erros voltam por campo ({ erro, campos }) para o formulário destacar cada um;
+//   - códigos HTTP: 400 dados inválidos, 404 não encontrado, 409 conflito (ex.: código repetido).
 const express = require('express');
 const fs = require('fs/promises');
 const path = require('path');
 const db = require('../banco/conexao');
-const { texto, gerarSlug, linkSeguro, ICONES_ANUNCIO } = require('../utils/validacao');
+const { texto, gerarSlug, linkSeguro, emailValido, telefoneValido, ICONES_ANUNCIO } = require('../utils/validacao');
 const { TAMANHOS, formatarLista, limparCacheCampanhas } = require('../utils/catalogo');
 const { limparCachePromocoes } = require('../utils/promocoes');
 const { limparCacheRegras } = require('../utils/regras');
@@ -19,6 +31,9 @@ const { exigirAdmin } = require('../middlewares/autenticacao');
 const router = express.Router();
 router.use(exigirAdmin);
 router.use(require('./relatorios'));
+
+// Imagens só da pasta img/ do próprio site (sem endereços externos nem "..", que subiria de pasta).
+const IMAGEM_LOCAL = /^img\/(?!.*\.\.)[\w/.-]+\.(jpe?g|png|webp|svg)$/i;
 
 const STATUS = ['recebido', 'em_separacao', 'enviado', 'entregue'];
 // Cancelado só acontece automaticamente (pagamento vencido); o painel pode filtrar, mas não escolher.
@@ -110,7 +125,8 @@ router.get('/imagens', async (req, res) => {
   res.json(imagens.map(caminho => ({ caminho, pasta: caminho.split('/').slice(1, -1).join('/') })));
 });
 
-// ------------------------------------------------------------------ Produtos
+// ------------------------------------------------------------------ Produtos (CRUD completo)
+// READ: lista todos os produtos, inclusive os desativados (a loja mostra só os ativos).
 router.get('/produtos', async (req, res) => {
   const [linhas] = await db.query(
     `SELECT p.*, c.nome AS categoria_nome, c.slug AS categoria_slug
@@ -178,7 +194,14 @@ async function lerProduto(body) {
     erros.estoque = 'Informe o estoque (0 ou mais).';
   }
   if (p.ano !== null && !(p.ano >= 1900 && p.ano <= 2100)) erros.ano = 'Ano inválido.';
+  // A imagem principal e as da galeria precisam ser arquivos da pasta img/ do site.
   if (!p.imagem) erros.imagem = 'Informe o caminho da imagem.';
+  else if (!IMAGEM_LOCAL.test(p.imagem)) erros.imagem = 'Use uma imagem da pasta img/ (ex.: img/fotos/produtos/camiseta.jpg).';
+  if (p.galeria) {
+    const fotos = p.galeria.split(',').map(f => f.trim()).filter(Boolean);
+    if (fotos.some(f => !IMAGEM_LOCAL.test(f))) erros.galeria = 'Cada foto da galeria deve ser uma imagem da pasta img/, separadas por vírgula.';
+    p.galeria = fotos.join(',') || null;
+  }
   return { p, variacoes, erros };
 }
 
@@ -212,15 +235,18 @@ async function emTransacao(acao) {
   }
 }
 
+// CREATE: valida o formulário, gera o slug (endereço amigável) e grava produto + tamanhos juntos.
 router.post('/produtos', async (req, res) => {
   const { p, variacoes, erros } = await lerProduto(req.body);
   if (Object.keys(erros).length) return res.status(400).json({ erro: 'Verifique os campos destacados.', campos: erros });
 
+  // O slug precisa ser único: se outro produto já usa o mesmo, ganha um sufixo.
   let slug = gerarSlug(p.nome);
   const [[existe]] = await db.query('SELECT id FROM produtos WHERE slug = ?', [slug]);
   if (existe) slug = `${slug}-${Date.now().toString(36)}`;
 
   const id = await emTransacao(async conn => {
+    // "SET ?" com um objeto: o mysql2 monta coluna = valor escapando cada valor.
     const [r] = await conn.query('INSERT INTO produtos SET ?', [{ ...p, slug }]);
     await salvarVariacoes(conn, r.insertId, variacoes);
     return r.insertId;
@@ -228,6 +254,7 @@ router.post('/produtos', async (req, res) => {
   res.status(201).json({ mensagem: 'Produto cadastrado!', id });
 });
 
+// UPDATE: mesmas validações do cadastro; affectedRows = 0 significa que o id não existe (404).
 router.put('/produtos/:id', async (req, res) => {
   const { p, variacoes, erros } = await lerProduto(req.body);
   if (Object.keys(erros).length) return res.status(400).json({ erro: 'Verifique os campos destacados.', campos: erros });
@@ -241,7 +268,8 @@ router.put('/produtos/:id', async (req, res) => {
   res.json({ mensagem: 'Produto atualizado!' });
 });
 
-// Ajuste rápido de estoque / destaque / ativo direto na tabela
+// UPDATE parcial (PATCH): ajuste rápido de estoque / destaque / ativo direto na tabela.
+// Só os campos enviados entram no objeto "campos"; os demais continuam como estão.
 router.patch('/produtos/:id', async (req, res) => {
   const campos = {};
   if (req.body.estoque !== undefined) {
@@ -283,7 +311,8 @@ router.patch('/produtos/:id/variacoes/:tamanho', async (req, res) => {
   res.json({ mensagem: `Estoque do tamanho ${tamanho} atualizado!` });
 });
 
-// Exclui o produto; se ele já foi vendido, apenas o desativa para manter o histórico dos pedidos
+// DELETE: exclui o produto; se ele já foi vendido, apenas o desativa ("exclusão lógica") para manter
+// o histórico dos pedidos. A chave estrangeira de itens_pedido impediria apagar um produto vendido.
 router.delete('/produtos/:id', async (req, res) => {
   const [[vendido]] = await db.query('SELECT 1 AS ok FROM itens_pedido WHERE produto_id = ? LIMIT 1', [req.params.id]);
   if (vendido) {
@@ -394,7 +423,8 @@ router.delete('/mensagens/:id', async (req, res) => {
   res.json({ mensagem: 'Mensagem excluída.' });
 });
 
-// ------------------------------------------------------------------ Cupons
+// ------------------------------------------------------------------ Cupons (CRUD completo)
+// Mesmo padrão dos produtos: GET lista, POST cria, PUT edita, PATCH ativa/desativa e DELETE exclui.
 const TIPOS_CUPOM = ['percentual', 'valor', 'frete_gratis'];
 
 router.get('/cupons', async (req, res) => {
@@ -492,7 +522,7 @@ router.delete('/cupons/:id', async (req, res) => {
   res.json({ mensagem: 'Cupom excluído.' });
 });
 
-// ------------------------------------------------------------------ Anúncios (barra do topo)
+// ------------------------------------------------------------------ Anúncios da barra do topo (CRUD completo)
 router.get('/anuncios', async (req, res) => {
   const [linhas] = await db.query('SELECT * FROM anuncios ORDER BY ativo DESC, ordem, id');
   res.json(linhas);
@@ -549,11 +579,11 @@ router.delete('/anuncios/:id', async (req, res) => {
 // Toda gravação limpa os caches de preço, para a loja refletir a mudança na hora.
 function limparCachesPromocoes() { limparCacheCampanhas(); limparCachePromocoes(); }
 const dataValida = d => d instanceof Date && !Number.isNaN(d.getTime());
-// Imagens só da pasta img/ do próprio site (sem endereços externos).
-const IMAGEM_LOCAL = /^img\/[\w/.-]+\.(jpe?g|png|webp|svg)$/i;
 const erroCampos = (res, erros) => res.status(400).json({ erro: 'Verifique os campos destacados.', campos: erros });
 
 // Cria as rotas padrão (listar, criar, editar, ativar/desativar e excluir) de uma tabela de promoção.
+// Assim campanhas, regras progressivas, kits e banners compartilham o mesmo CRUD sem repetir código.
+// O nome da tabela vem só das chamadas abaixo (nunca da requisição), por isso pode entrar no SQL.
 // ler(body) devolve { dados, erros }; depois(conn, id, body) grava dados relacionados (itens do kit).
 function rotasPromocao(caminho, tabela, { listar, ler, depois, nome, feminino }) {
   const o = feminino ? 'a' : 'o';
@@ -804,6 +834,16 @@ router.put('/configuracoes', async (req, res) => {
   // Regras de preço: números dentro de limites razoáveis, conferidos antes de gravar qualquer valor.
   const regras = {};
   const erros = {};
+  // Contatos e redes aparecem em links do rodapé e da página de contato para todos os visitantes:
+  // só endereços https entram nas redes sociais (javascript: executaria código ao clicar).
+  const contato = campo => texto(req.body[campo], 255);
+  for (const rede of ['instagram', 'facebook', 'youtube']) {
+    if (req.body[rede] !== undefined && contato(rede) && !/^https:\/\/[^\s"'<>]+$/.test(contato(rede))) erros[rede] = 'Use um endereço que comece com https://';
+  }
+  if (req.body.email !== undefined && contato('email') && !emailValido(contato('email'))) erros.email = 'Informe um e-mail válido.';
+  for (const tel of ['telefone', 'whatsapp']) {
+    if (req.body[tel] !== undefined && contato(tel) && !telefoneValido(contato(tel))) erros[tel] = 'Informe um telefone com DDD.';
+  }
   for (const [chave, [min, max, inteiro]] of Object.entries(LIMITES_REGRAS)) {
     if (req.body[chave] === undefined) continue;
     const n = Number(String(req.body[chave]).replace(',', '.'));

@@ -16,7 +16,8 @@ $(function () {
     $('#canal-endereco').text(c.endereco);
     $('#canal-horario').text(c.horario);
     const redes = [['instagram', 'bi-instagram', 'Instagram'], ['facebook', 'bi-facebook', 'Facebook'], ['youtube', 'bi-youtube', 'YouTube']];
-    $('#redes-contato').html(redes.filter(([k]) => c[k]).map(([k, i, n]) =>
+    // Só links https viram ícones (um "javascript:" no lugar do endereço executaria código ao clicar).
+    $('#redes-contato').html(redes.filter(([k]) => /^https:\/\//.test(c[k] || '')).map(([k, i, n]) =>
       `<a href="${esc(c[k])}" target="_blank" rel="noopener" aria-label="${n} da Riff Store"><i class="bi ${i}"></i></a>`).join(''));
   });
 
