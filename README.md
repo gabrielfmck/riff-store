@@ -4,9 +4,28 @@ Loja virtual fictícia desenvolvida para **Programação para Web I** — FACOM/
 
 **Integrantes:** Gabriel Fernandes, Rafael Lemos e Nicolas Bernardes.
 
-O projeto tem 34 produtos de exemplo e funciona como um e-commerce completo: catálogo com filtros e busca, camisetas por tamanho, campanhas, kits, desconto progressivo, cupons, frete por estado, checkout com Pix, boleto ou cartão, acompanhamento do pedido, favoritos, avaliações, contato e um painel administrativo com relatórios. Pagamentos, entregas e envio de e-mail são simulados.
+O projeto tem 44 produtos de exemplo (de bandas como Nirvana, Metallica, Slipknot, Bring Me the Horizon, Kiss e Ghost) e funciona como um e-commerce completo: catálogo com filtros e busca, camisetas por tamanho, campanhas, kits, desconto progressivo, cupons, frete por estado, checkout com Pix, boleto ou cartão, acompanhamento do pedido, favoritos, avaliações, contato e um painel administrativo com relatórios. Pagamentos, entregas e envio de e-mail são simulados.
 
 O login e o cadastro compartilham uma tela com apresentação da loja e formulários organizados para desktop e celular. A página de contato reúne as perguntas frequentes sobre a loja, pedidos, frete, pagamentos, tamanhos e cuidados com os discos.
+
+O layout é responsivo e foi conferido de 280 px (celulares dobráveis) a 1920 px, inclusive com o celular deitado, na loja, na área do cliente e no painel.
+
+## Operações CRUD
+
+Todas as operações gravam no MySQL e aparecem na loja na hora. No painel (`admin.html`, perfil de administrador):
+
+| Cadastro | Create | Read (consulta e busca) | Update | Delete |
+| --- | --- | --- | --- | --- |
+| **Produtos** | Novo produto, com envio de foto do computador | Tabela com busca por nome ou banda e filtros | Edição completa e ajuste rápido de estoque na tabela | Exclui; se o produto já tem vendas, só desativa para manter o histórico |
+| **Categorias** | Nova categoria (nome, endereço, ícone e foto) | Tabela com a quantidade de produtos | Edição | Só categorias sem produtos |
+| **Cupons** | Novo cupom com regras | Tabela com usos e total de desconto | Edição e ativar/desativar | Exclui; se já foi usado, só desativa |
+| **Banners, anúncios, campanhas, kits e regras progressivas** | Novo cadastro | Tabelas no painel | Edição e ativar/desativar | Exclusão |
+| **Pedidos** | Feitos pelo cliente no checkout | Lista com filtro por status | Mudança de status (gera o rastreio ao enviar) | Cliente cancela pedido não enviado |
+| **Mensagens do contato** | Enviadas pelo formulário da loja | Lista no painel | Marcar como lida | Exclusão |
+
+Na área do cliente (`conta.html`): cadastro da conta, **endereços** (cadastrar, listar, editar, definir padrão e excluir), dados pessoais e senha, favoritos e avaliações de produtos comprados.
+
+As exclusões pedem confirmação numa janela própria da loja, e o servidor valida todos os campos de novo (a validação do navegador pode ser burlada), devolvendo o erro de cada campo para o formulário destacar.
 
 ## Organização do projeto
 
@@ -20,6 +39,7 @@ riff-store/
 │   │   │   └── app.js            # API, cabeçalho, rodapé, carrinho e utilitários
 │   │   └── paginas/              # Um controlador para cada página interativa
 │   ├── img/                      # Fotos, logos e ícones (créditos em img/CREDITOS.md)
+│   │   └── enviadas/             # Fotos enviadas pelo painel (criada no uso, fora do Git)
 │   ├── robots.txt                # Páginas que os buscadores não devem indexar
 │   └── vendor/                   # Bibliotecas e fontes locais, com suas licenças
 ├── src/                          # Código executado pelo servidor
@@ -154,7 +174,7 @@ O menu de bandas e o link de promoções abrem o catálogo com filtros na URL. O
 
 - **Nova instalação:** altere [database/riff_store.sql](database/riff_store.sql).
 - **Banco já existente:** utilize o painel administrativo. Mudanças de estrutura também entram em [atualizar.js](src/banco/atualizar.js), que as aplica sem apagar dados ao iniciar o servidor.
-- **Imagens:** adicione arquivos em `public/img/`, ajuste os caminhos nos dados e registre a origem e a licença em [CREDITOS.md](public/img/CREDITOS.md). Imagens externas (hotlink) não são usadas.
+- **Imagens:** pelo painel, use **Enviar foto do computador** no cadastro de produto. Para imagens que fazem parte do projeto, adicione os arquivos em `public/img/`, ajuste os caminhos nos dados e registre a origem e a licença em [CREDITOS.md](public/img/CREDITOS.md). Imagens externas (hotlink) não são usadas.
 - **Fotos em WebP:** cada `.jpg` de `public/img/fotos/` tem ao lado uma versão `.webp` (até 1600 px, bem menor). O servidor entrega o WebP no mesmo endereço quando o navegador aceita esse formato; os caminhos no banco continuam `.jpg`. Uma foto nova sem a versão WebP funciona normalmente, só fica mais pesada.
 
 ## Comandos
@@ -208,12 +228,17 @@ O menu de bandas e o link de promoções abrem o catálogo com filtros na URL. O
 - **Acompanhamento do pedido:** cada mudança de status fica registrada com data e hora. Ao ser enviado, o pedido recebe um código de rastreio simulado. O cliente acompanha em Minha conta ou em `rastrear.html`, com o número do pedido e o e-mail da compra; essa consulta não mostra endereço nem CPF e tem limite de tentativas.
 - **Comprar novamente:** em Meus pedidos, coloca no carrinho os itens que ainda estão disponíveis, com o preço e o estoque de agora.
 - **Página inicial:** os banners do carrossel são cadastrados no painel (**Banners**), com período de exibição. Um banner ligado a uma campanha só aparece enquanto ela estiver valendo. Os depoimentos e a nota média vêm das avaliações reais; "Mais vendidos" vem dos pedidos dos últimos 90 dias. O carrossel e a faixa de bandas têm botão de pausa e não andam sozinhos com "reduzir movimento".
-- **Black Friday 2026:** banner, selo nos produtos e a página `campanha.html?slug=black-friday` só aparecem de 27/11 a 30/11/2026. Antes disso, a página informa a data de início. Para testar antes do dia, mude as datas da campanha no painel (Promoções).
+- **Black Friday 2026:** banner, selo nos produtos e a página `campanha.html?slug=black-friday` só aparecem de 27/11 a 30/11/2026. Fora desse período, a página informa a data. Para mostrar o tema da campanha em outro dia, mude as datas da campanha no painel (Promoções).
 - **Barra de anúncios:** os textos do topo são cadastrados no painel (**Anúncios**), com ícone, link, ordem e período. Eles se alternam a cada 5 segundos, com botões para voltar, avançar e pausar; com "reduzir movimento" ligado no sistema, não trocam sozinhos. Links aceitam páginas da loja, âncoras ou endereços `https`.
 - **Busca com sugestões:** a partir de 2 letras, mostra até 6 produtos (foto, nome e preço), bandas e categorias, e leva à página de resultados. Funciona pelo teclado (setas, Enter e Esc).
 - **Relatórios do painel** (**Relatórios**): faturamento, pedidos, ticket médio, itens vendidos e descontos de um período; vendas por dia (ou por mês, acima de 62 dias), por categoria e por forma de pagamento; os 10 mais vendidos e o uso de cupons. Pedidos cancelados ficam fora das somas. Cada bloco tem exportação em CSV (UTF-8, separado por `;`, abre direto no Excel), e há uma planilha com todos os pedidos do período.
 - **Estoque baixo:** o dashboard lista os produtos ativos com 5 unidades ou menos (no vestuário, por tamanho), e o menu **Produtos** mostra quantos são.
-- **Imagens no painel:** os campos de imagem (produto, galeria, campanha, kit e banner) têm um seletor com as imagens que já estão em `public/img`, com busca e filtro por pasta. Para usar uma imagem nova, coloque o arquivo em `public/img/` (com o crédito em `public/img/CREDITOS.md`).
+- **Imagens no painel:** os campos de imagem (produto, galeria, categoria, campanha, kit e banner) têm um seletor com as imagens que já estão em `public/img`, com busca e filtro por pasta. No cadastro de produto, **Enviar foto do computador** aceita JPG, PNG ou WebP de até 3 MB: o servidor confere o tipo pelos primeiros bytes do arquivo (não pela extensão), gera o nome e salva em `public/img/enviadas/`. SVG não é aceito, porque pode conter código.
+- **Categorias:** cadastradas no painel (**Categorias**), com ícone e foto opcional para o mosaico da página inicial (que mostra as 5 primeiras pela ordem). Uma categoria com produtos não pode ser excluída; o painel explica que os produtos devem ser movidos antes.
+- **Vistos recentemente:** a página inicial e a do produto mostram os últimos produtos abertos neste navegador, com preço e estoque atuais; a lista fica no `localStorage` e pode ser limpa na página inicial.
+- **Aviso de cookies (LGPD):** na primeira visita, uma faixa informa que a loja usa só cookies essenciais (login, carrinho e favoritos), com link para a política de privacidade.
+- **WhatsApp:** botão flutuante com o número cadastrado em Configurações; não aparece no painel, no login nem na finalização da compra.
+- **Comprovante do pedido:** a página do pedido confirmado tem o botão **Imprimir comprovante**, que imprime (ou salva em PDF) só os dados do pedido, sem menu, rodapé e botões.
 - **Avise-me quando chegar:** produtos ou tamanhos esgotados aceitam um pedido de aviso por e-mail (um por produto, tamanho e e-mail). O painel lista os pedidos, mostra quando o estoque voltou e marca o cliente como avisado; o e-mail é simulado.
 - **Vendido X vezes nos últimos 30 dias:** aparece na página do produto a partir de 3 unidades vendidas, contando só pedidos não cancelados.
 - **Compartilhamento e buscadores:** a página de produto chega do servidor com título, descrição, Open Graph, Twitter Card e dados estruturados JSON-LD (schema.org/Product). As páginas públicas (início, catálogo, campanha e institucionais) recebem link canônico, Open Graph e Twitter Card; carrinho, checkout, conta, favoritos, login e painel ficam fora dos buscadores (`noindex` e `robots.txt`). Para gerar endereços absolutos corretos fora do `localhost`, defina `SITE_URL` no `.env`.
@@ -221,8 +246,10 @@ O menu de bandas e o link de promoções abrem o catálogo com filtros na URL. O
 - **Carrinho e favoritos na conta:** sem login, ficam só no navegador. Ao entrar, são juntados aos da conta (para o mesmo produto e tamanho vale a maior quantidade) e passam a ser salvos no banco a cada mudança; assim, aparecem em qualquer aparelho. Ao sair, saem deste navegador, e o pedido esvazia o carrinho salvo.
 - Ao abrir o site numa nova sessão do navegador, o cliente é avisado se algum item do carrinho mudou de preço, esgotou ou teve a quantidade ajustada ao estoque.
 - O checkout pede o **CPF** (com validação dos dígitos verificadores) e permite escolher um **endereço salvo** ou salvar um novo, que pode virar o endereço padrão.
-- A recuperação de senha mostra um link válido por uma hora; nenhum e-mail é enviado.
+- A recuperação de senha mostra um link válido por uma hora; nenhum e-mail é enviado. O banco guarda só o hash (SHA-256) do código do link.
 - No servidor, senhas usam bcrypt, consultas são parametrizadas, pedidos utilizam transações e acesso administrativo é validado pela sessão.
+- Cada rota protegida confere a conta no banco: um cliente bloqueado no painel (ou um administrador rebaixado) perde o acesso na hora, sem esperar o cookie expirar.
+- Redes sociais nas Configurações só aceitam endereços `https://`, e as imagens de produtos, categorias, campanhas, kits e banners só podem vir de `public/img/`.
 - O `helmet` envia cabeçalhos de segurança, incluindo uma política de conteúdo (CSP) que só libera os arquivos do site, a consulta ao ViaCEP e o player do YouTube. Por isso, as páginas não usam `<script>` inline.
 - Limite de tentativas por IP: 8 logins errados, 5 pedidos de recuperação ou redefinição de senha, 15 pedidos de avise-me, 20 consultas de rastreio, 5 mensagens do Fale conosco, 10 inscrições na newsletter e 20 tentativas de cupom a cada 15 minutos, e 10 cadastros por hora.
 - **Cashback:** 5% do valor pago em produtos (percentual editável no painel, em Configurações; 0 desativa) volta como saldo quando o pagamento é aprovado. O saldo aparece em Minha conta → Cashback, com o extrato, e pode pagar até 50% dos produtos de um pedido, na etapa de pagamento; o frete fica de fora e o valor pago com saldo não gera novo cashback. Pedido cancelado devolve o saldo usado e retira o cashback recebido.
@@ -238,3 +265,5 @@ O menu de bandas e o link de promoções abrem o catálogo com filtros na URL. O
 | Banco ou tabelas inexistentes | Confira `DB_NAME` e a instalação do SQL. Preserve os dados antes de reinicializar um banco existente. |
 | `EADDRINUSE` na porta 3000 | Encerre a outra instância ou altere `PORT`. |
 | "Muitas tentativas de login" | O limite de tentativas foi atingido. Aguarde 15 minutos ou reinicie o servidor. |
+| "Arquivo grande demais" ao enviar foto | O limite é 3 MB. Reduza a foto ou salve em JPG/WebP. |
+| Ofertas com cronômetro sumiram | As promoções de exemplo valem por alguns dias a partir da instalação. Rode `npm run db:init` (apaga os dados) ou cadastre novas datas no painel. |
