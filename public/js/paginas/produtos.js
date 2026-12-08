@@ -83,7 +83,7 @@ $(function () {
 
   function chipsFiltros() {
     const chips = [];
-    const chip = (rotulo, acao) => chips.push(`<span class="rs-chip">${esc(rotulo)}<button type="button" data-remover="${acao}" aria-label="Remover filtro ${esc(rotulo)}"><i class="bi bi-x"></i></button></span>`);
+    const chip = (rotulo, acao) => chips.push(`<span class="rs-chip">${esc(rotulo)}<button type="button" data-remover="${esc(acao)}" aria-label="Remover filtro ${esc(rotulo)}"><i class="bi bi-x"></i></button></span>`);
     if (estado.busca) chip(`Busca: ${estado.busca}`, 'busca');
     const cat = categorias.find(c => c.slug === estado.categoria);
     if (cat) chip(cat.nome, 'categoria');

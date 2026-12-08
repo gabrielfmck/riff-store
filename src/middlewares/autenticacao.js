@@ -4,26 +4,43 @@
  * next() permite continuar somente depois da verificação exigida.
  */
 // Middlewares de controle de acesso baseados na sessão.
+const db = require('../banco/conexao');
+
+// Confere no banco se a conta da sessão ainda existe, não foi bloqueada e qual é o perfil atual.
+// Sem essa conferência, um cliente bloqueado pelo painel (ou um administrador rebaixado)
+// continuaria usando a sessão antiga por até 8 horas, o tempo de vida do cookie.
+async function contaDaSessao(req) {
+  if (!req.session.usuario) return null;
+  const [[conta]] = await db.query('SELECT perfil, bloqueado FROM usuarios WHERE id = ?', [req.session.usuario.id]);
+  if (!conta || conta.bloqueado) {
+    // Conta removida ou bloqueada: a sessão deixa de valer.
+    delete req.session.usuario;
+    return null;
+  }
+  req.session.usuario.perfil = conta.perfil;
+  return req.session.usuario;
+}
 
 // Exige um usuário logado (cliente ou administrador).
-function exigirLogin(req, res, next) {
+async function exigirLogin(req, res, next) {
   // A identidade vem da sessão criada pelo servidor, e não de um ID enviado no corpo da requisição.
-  if (!req.session.usuario) {
+  if (!(await contaDaSessao(req))) {
     return res.status(401).json({ erro: 'Faça login para continuar.' });
   }
   next();
 }
 
 // Exige um usuário com perfil de administrador.
-function exigirAdmin(req, res, next) {
+async function exigirAdmin(req, res, next) {
   // return encerra a resposta de erro; somente o perfil autorizado chega ao next().
-  if (!req.session.usuario) {
+  const usuario = await contaDaSessao(req);
+  if (!usuario) {
     return res.status(401).json({ erro: 'Faça login para continuar.' });
   }
-  if (req.session.usuario.perfil !== 'admin') {
+  if (usuario.perfil !== 'admin') {
     return res.status(403).json({ erro: 'Acesso restrito a administradores.' });
   }
   next();
 }
 
-module.exports = { exigirLogin, exigirAdmin };
+module.exports = { exigirLogin, exigirAdmin, contaDaSessao };

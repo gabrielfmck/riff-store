@@ -9,11 +9,14 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const db = require('../banco/conexao');
 const { texto, emailValido, telefoneValido } = require('../utils/validacao');
-const { exigirLogin } = require('../middlewares/autenticacao');
+const { exigirLogin, contaDaSessao } = require('../middlewares/autenticacao');
 const { cpfValido, formatarCpf } = require('../utils/pagamentos');
 const { limiteLogin, limiteCadastro, limiteRecuperacao } = require('../middlewares/limites');
 
 const router = express.Router();
+
+// O banco guarda só o hash SHA-256 do token de recuperação: quem ler a tabela não consegue usar o link.
+const hashToken = token => crypto.createHash('sha256').update(token).digest('hex');
 
 // Dados do usuário guardados na sessão (nunca a senha)
 function dadosSessao(u) {
@@ -33,8 +36,9 @@ function iniciarSessao(req, usuario) {
 }
 
 // GET /api/auth/me -> usuário logado (ou null)
-router.get('/me', (req, res) => {
-  res.json({ usuario: req.session.usuario || null });
+// Também confere a conta no banco: um cliente bloqueado deixa de aparecer como logado.
+router.get('/me', async (req, res) => {
+  res.json({ usuario: await contaDaSessao(req) });
 });
 
 // POST /api/auth/cadastro
@@ -150,7 +154,7 @@ router.post('/recuperar', limiteRecuperacao, async (req, res) => {
     const token = crypto.randomBytes(32).toString('hex');
     await db.query(
       'UPDATE usuarios SET token_recuperacao = ?, token_expira = NOW() + INTERVAL 1 HOUR WHERE id = ?',
-      [token, usuario.id]
+      [hashToken(token), usuario.id]
     );
     resposta.linkSimulado = `/recuperar-senha.html?token=${token}`;
   }
@@ -164,7 +168,7 @@ router.post('/redefinir', limiteRecuperacao, async (req, res) => {
   if (senha.length < 6) return res.status(400).json({ erro: 'A senha deve ter pelo menos 6 caracteres.' });
 
   const [[usuario]] = await db.query(
-    'SELECT id FROM usuarios WHERE token_recuperacao = ? AND token_expira > NOW()', [token]
+    'SELECT id FROM usuarios WHERE token_recuperacao = ? AND token_expira > NOW()', [hashToken(token)]
   );
   if (!token || !usuario) return res.status(400).json({ erro: 'Link inválido ou expirado. Peça um novo link.' });
 

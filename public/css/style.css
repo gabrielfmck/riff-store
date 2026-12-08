@@ -2106,3 +2106,20 @@ h1, h2, h3, .rs-produto-nome, .rs-item-nome, .rs-pedido-topo { overflow-wrap: br
 @media (min-width: 768px) {
   .rs-hero .carousel-indicators { left: auto; right: 4rem; margin: 0 0 1.25rem; justify-content: flex-end; }
 }
+
+/* Finalização em telas muito estreitas (até 399 px): os botões Voltar/Continuar dividem a linha
+   sem o espaçamento extra de px-5, e quebram para a linha de baixo se ainda faltar espaço. */
+@media (max-width: 399.98px) {
+  .rs-etapa .btn-rs.px-5 { padding-inline: 1.2rem !important; flex: 1 1 auto; }
+}
+/* Mensagens do painel: e-mails longos quebram em vez de alargar o cartão. */
+.rs-mensagem { overflow-wrap: anywhere; }
+
+/* Celular deitado (tela baixa e larga): a foto quadrada do produto não passa da altura da tela,
+   e o modal de visualização rápida e o lightbox também cabem sem rolagem dupla. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .rs-galeria-principal { max-width: min(100%, 80vh); margin-inline: auto; }
+  .rs-miniaturas { justify-content: center; }
+  .rs-vr-foto { max-width: min(100%, 70vh); margin-inline: auto; }
+  .rs-lightbox #lightbox-img { max-height: calc(100vh - 4rem); }
+}

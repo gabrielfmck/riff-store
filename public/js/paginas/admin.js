@@ -348,6 +348,8 @@ $(function () {
   $('.modal').on('hide.bs.modal', () => fecharSeletor(false));
 
   // ------------------------------------------------------------------ Produtos
+  // CRUD de produtos (lado do navegador)
+  // READ: GET busca a lista na API e a tabela é montada com os dados escapados por esc().
   function carregarProdutos() {
     $('#tabela-produtos').html('<tr><td colspan="6"><div class="rs-esqueleto" style="height:80px"></div></td></tr>');
     return api('GET', '/api/admin/produtos').then(lista => {
@@ -410,6 +412,7 @@ $(function () {
     const id = $(this).data('estoque');
     const estoque = parseInt(this.value, 10);
     if (!(estoque >= 0)) { aviso('Estoque inválido.', 'erro'); return; }
+    // UPDATE parcial: PATCH envia só o estoque alterado na própria tabela.
     api('PATCH', `/api/admin/produtos/${id}`, { estoque })
       .then(() => { aviso('Estoque atualizado.', 'sucesso'); carregarProdutos(); })
       .catch(err => aviso(err.erro, 'erro'));
@@ -427,6 +430,7 @@ $(function () {
   $('#tabela-produtos').on('click', '[data-excluir]', function () {
     const p = produtos.find(x => x.id === $(this).data('excluir'));
     if (!confirm(`Excluir "${p.nome}"?\nSe o produto já tiver vendas, ele será apenas desativado.`)) return;
+    // DELETE: o servidor decide entre excluir de verdade ou só desativar (produto com vendas).
     api('DELETE', `/api/admin/produtos/${p.id}`).then(r => { aviso(r.mensagem, 'sucesso'); carregarProdutos(); }).catch(err => aviso(err.erro, 'erro'));
   });
 
@@ -526,6 +530,8 @@ $(function () {
     if (d.precoPromocional && !d.promocaoFim) erros.promocaoFim = 'Informe até quando vale.';
     if (Object.keys(erros).length) return mostrarErros($f, erros);
 
+    // CREATE ou UPDATE: o mesmo formulário serve para os dois; "editando" guarda o id do produto aberto.
+    // POST cria um registro novo; PUT substitui os dados do registro existente.
     const req = editando ? api('PUT', `/api/admin/produtos/${editando}`, d) : api('POST', '/api/admin/produtos', d);
     req.then(r => { aviso(r.mensagem, 'sucesso'); modalProduto.hide(); carregarProdutos(); })
       .catch(err => (Object.keys(err.campos).length ? mostrarErros($f, err.campos) : aviso(err.erro, 'erro')));
@@ -1108,7 +1114,7 @@ $(function () {
             <small class="text-secondary">${dataHora(m.criado_em)}</small>
           </div>
           <p class="mb-3" style="white-space:pre-line">${esc(m.mensagem)}</p>
-          <div class="d-flex gap-2">
+          <div class="d-flex flex-wrap gap-2">
             <a class="btn btn-sm btn-rs-sec" href="mailto:${esc(m.email)}?subject=${encodeURIComponent('Re: contato Riff Store')}"><i class="bi bi-reply me-1"></i>Responder</a>
             <button class="btn btn-sm btn-light" data-lida="${m.id}" data-valor="${m.lida ? 0 : 1}"><i class="bi ${m.lida ? 'bi-envelope' : 'bi-envelope-open'} me-1"></i>Marcar como ${m.lida ? 'não lida' : 'lida'}</button>
             <button class="btn btn-sm btn-light text-danger ms-auto" data-excluir-msg="${m.id}" aria-label="Excluir mensagem"><i class="bi bi-trash3"></i></button>
