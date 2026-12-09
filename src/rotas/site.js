@@ -9,6 +9,7 @@ const db = require('../banco/conexao');
 const { texto, emailValido } = require('../utils/validacao');
 const { calcularCarrinho } = require('../utils/precos');
 const { limiteContato, limiteNewsletter, limiteCupom } = require('../middlewares/limites');
+const { exigirLogin } = require('../middlewares/autenticacao');
 
 const router = express.Router();
 
@@ -33,6 +34,17 @@ router.post('/mensagens', limiteContato, async (req, res) => {
     [nome, email, assunto, mensagem]
   );
   res.status(201).json({ mensagem: 'Mensagem enviada! Responderemos em até 2 dias úteis.' });
+});
+
+// GET /api/mensagens/minhas -> mensagens enviadas com o e-mail da conta logada, com a resposta da loja.
+// O e-mail vem da sessão, nunca da URL: cada cliente só vê as próprias mensagens.
+router.get('/mensagens/minhas', exigirLogin, async (req, res) => {
+  const [linhas] = await db.query(
+    `SELECT id, assunto, mensagem, resposta, respondida_em, criado_em
+       FROM mensagens WHERE email = ? ORDER BY criado_em DESC LIMIT 50`,
+    [String(req.session.usuario.email).toLowerCase()]
+  );
+  res.json(linhas);
 });
 
 // POST /api/newsletter -> inscreve o e-mail (e libera o cupom ROCK10)

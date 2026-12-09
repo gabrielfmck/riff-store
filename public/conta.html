@@ -40,6 +40,7 @@
             <button class="nav-link" id="aba-enderecos" data-bs-toggle="tab" data-bs-target="#painel-enderecos" type="button" role="tab" aria-controls="painel-enderecos" aria-selected="false"><i class="bi bi-geo-alt"></i> Endereços</button>
             <button class="nav-link" id="aba-favoritos" data-bs-toggle="tab" data-bs-target="#painel-favoritos" type="button" role="tab" aria-controls="painel-favoritos" aria-selected="false"><i class="bi bi-heart"></i> Favoritos</button>
             <button class="nav-link" id="aba-cashback" data-bs-toggle="tab" data-bs-target="#painel-cashback" type="button" role="tab" aria-controls="painel-cashback" aria-selected="false"><i class="bi bi-cash-coin"></i> Cashback</button>
+            <button class="nav-link" id="aba-mensagens" data-bs-toggle="tab" data-bs-target="#painel-mensagens" type="button" role="tab" aria-controls="painel-mensagens" aria-selected="false"><i class="bi bi-chat-left-text"></i> Mensagens <span class="badge rounded-pill text-bg-success ms-1" id="badge-respostas" hidden></span></button>
             <button class="nav-link" id="aba-seguranca" data-bs-toggle="tab" data-bs-target="#painel-seguranca" type="button" role="tab" aria-controls="painel-seguranca" aria-selected="false"><i class="bi bi-shield-lock"></i> Senha e segurança</button>
             <a class="nav-link" href="rastrear.html"><i class="bi bi-truck"></i> Rastrear um pedido</a>
             <a class="nav-link" href="admin.html" id="link-admin" hidden><i class="bi bi-speedometer2"></i> Painel administrativo</a>
@@ -106,6 +107,15 @@
             <div id="cashback-extrato"></div>
           </section>
 
+          <section class="tab-pane fade" id="painel-mensagens" role="tabpanel" aria-labelledby="aba-mensagens" tabindex="0">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+              <h2 class="mb-0">Mensagens</h2>
+              <a href="contato.html" class="btn btn-sm btn-rs-sec"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nova mensagem</a>
+            </div>
+            <p class="text-secondary small">As mensagens enviadas pelo Fale conosco com o e-mail desta conta, e as respostas da loja.</p>
+            <div id="conta-mensagens"></div>
+          </section>
+
           <section class="tab-pane fade" id="painel-seguranca" role="tabpanel" aria-labelledby="aba-seguranca" tabindex="0">
             <h2 class="mb-4">Senha e segurança</h2>
             <form id="form-senha" class="rs-painel" novalidate>
@@ -128,6 +138,19 @@
                 </div>
               </div>
               <button type="submit" class="btn btn-rs mt-4">Trocar senha</button>
+            </form>
+
+            <form id="form-excluir-conta" class="rs-painel rs-zona-perigo mt-4" novalidate>
+              <h3 class="h5 text-danger">Excluir minha conta</h3>
+              <p class="small mb-3">Apaga seus dados pessoais, endereços, favoritos, avaliações e mensagens. Os pedidos já feitos continuam no histórico da loja, como exige a nota fiscal. Não dá para desfazer, e o saldo de cashback é perdido.</p>
+              <div class="row g-3 align-items-end">
+                <div class="col-md-6">
+                  <label for="excluir-senha" class="form-label">Digite sua senha para confirmar</label>
+                  <input type="password" class="form-control" id="excluir-senha" name="senha" autocomplete="current-password" required>
+                  <div class="invalid-feedback"></div>
+                </div>
+                <div class="col-md-6"><button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash3 me-1" aria-hidden="true"></i>Excluir minha conta</button></div>
+              </div>
             </form>
           </section>
         </div>

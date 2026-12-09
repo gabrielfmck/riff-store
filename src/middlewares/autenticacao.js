@@ -11,13 +11,16 @@ const db = require('../banco/conexao');
 // continuaria usando a sessão antiga por até 8 horas, o tempo de vida do cookie.
 async function contaDaSessao(req) {
   if (!req.session.usuario) return null;
-  const [[conta]] = await db.query('SELECT perfil, bloqueado FROM usuarios WHERE id = ?', [req.session.usuario.id]);
+  const [[conta]] = await db.query('SELECT nome, email, telefone, cpf, perfil, bloqueado FROM usuarios WHERE id = ?', [req.session.usuario.id]);
   if (!conta || conta.bloqueado) {
     // Conta removida ou bloqueada: a sessão deixa de valer.
     delete req.session.usuario;
     return null;
   }
-  req.session.usuario.perfil = conta.perfil;
+  // Os dados vêm sempre do banco: uma edição feita pelo painel vale já na próxima requisição do cliente.
+  Object.assign(req.session.usuario, {
+    nome: conta.nome, email: conta.email, telefone: conta.telefone, cpf: conta.cpf || null, perfil: conta.perfil
+  });
   return req.session.usuario;
 }
 

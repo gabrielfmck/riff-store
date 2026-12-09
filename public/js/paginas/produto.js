@@ -13,6 +13,7 @@ $(function () {
   let fotoAtual = 0;
   let filtroNota = 0;
   let avaliacoes = [];
+  let minhaAvaliacao = null;
 
   if (!slug) return mostrarErro();
 
@@ -350,25 +351,12 @@ $(function () {
     }).join(''));
     desenharAvaliacoes();
 
+    minhaAvaliacao = r.minhaAvaliacao;
     RS.sessao().then(u => {
-      if (r.podeAvaliar) {
-        $('#area-avaliar').html(`
-          <form class="rs-painel" id="form-avaliacao" novalidate>
-            <h2 class="h3">Avalie este produto</h2>
-            <fieldset class="mb-3">
-              <legend class="form-label">Sua nota</legend>
-              <div class="rs-escolher-nota">
-                ${[5, 4, 3, 2, 1].map(n => `<input type="radio" name="nota" id="nota-${n}" value="${n}"><label for="nota-${n}" title="${n} estrela(s)"><i class="bi bi-star-fill"></i><span class="visually-hidden">${n} estrela(s)</span></label>`).join('')}
-              </div>
-              <div class="invalid-feedback">Escolha uma nota.</div>
-            </fieldset>
-            <div class="mb-3">
-              <label for="comentario" class="form-label">Comentário</label>
-              <textarea class="form-control" id="comentario" name="comentario" rows="4" maxlength="1000" placeholder="O que você achou do produto?" required></textarea>
-              <div class="invalid-feedback"></div>
-            </div>
-            <button class="btn btn-rs w-100" type="submit">Enviar avaliação</button>
-          </form>`);
+      if (minhaAvaliacao) {
+        mostrarMinhaAvaliacao();
+      } else if (r.podeAvaliar) {
+        $('#area-avaliar').html(formAvaliacao(null));
       } else if (!u) {
         $('#area-avaliar').html('<p class="small text-secondary text-center"><a href="login.html?voltar=' + encodeURIComponent(RS.paginaAtual() + location.search) + '">Entre na sua conta</a> para avaliar produtos que você comprou.</p>');
       } else {
@@ -376,6 +364,54 @@ $(function () {
       }
     });
   }
+
+  // Formulário de avaliação: vazio para avaliar, preenchido (a) para editar a própria avaliação.
+  function formAvaliacao(a) {
+    return `
+      <form class="rs-painel" id="form-avaliacao" novalidate ${a ? `data-editar="${a.id}"` : ''}>
+        <h2 class="h3">${a ? 'Editar sua avaliação' : 'Avalie este produto'}</h2>
+        <fieldset class="mb-3">
+          <legend class="form-label">Sua nota</legend>
+          <div class="rs-escolher-nota">
+            ${[5, 4, 3, 2, 1].map(n => `<input type="radio" name="nota" id="nota-${n}" value="${n}" ${a && a.nota === n ? 'checked' : ''}><label for="nota-${n}" title="${n} estrela(s)"><i class="bi bi-star-fill"></i><span class="visually-hidden">${n} estrela(s)</span></label>`).join('')}
+          </div>
+          <div class="invalid-feedback">Escolha uma nota.</div>
+        </fieldset>
+        <div class="mb-3">
+          <label for="comentario" class="form-label">Comentário</label>
+          <textarea class="form-control" id="comentario" name="comentario" rows="4" maxlength="1000" placeholder="O que você achou do produto?" required>${a ? esc(a.comentario) : ''}</textarea>
+          <div class="invalid-feedback"></div>
+        </div>
+        <button class="btn btn-rs w-100" type="submit">${a ? 'Salvar alterações' : 'Enviar avaliação'}</button>
+        ${a ? '<button class="btn btn-rs-sec w-100 mt-2" type="button" data-cancelar-edicao>Cancelar</button>' : ''}
+      </form>`;
+  }
+
+  // A avaliação do próprio cliente, com os botões de editar e excluir.
+  function mostrarMinhaAvaliacao() {
+    const a = minhaAvaliacao;
+    $('#area-avaliar').html(`
+      <div class="rs-painel">
+        <h2 class="h3">Sua avaliação</h2>
+        ${estrelas(a.nota)}
+        <p class="mt-2 mb-1" style="white-space:pre-line">${esc(a.comentario)}</p>
+        <small class="text-secondary d-block mb-3">${data(a.data)}${a.visivel ? '' : ' · <span class="text-danger">ocultada pela loja</span>'}</small>
+        <div class="d-flex gap-2">
+          <button class="btn btn-rs-sec flex-grow-1" type="button" data-editar-avaliacao><i class="bi bi-pencil me-1" aria-hidden="true"></i>Editar</button>
+          <button class="btn btn-outline-danger" type="button" data-excluir-avaliacao><i class="bi bi-trash3 me-1" aria-hidden="true"></i>Excluir</button>
+        </div>
+      </div>`);
+  }
+  // Recarrega o produto: a lista, a média e a área "Sua avaliação" refletem a mudança.
+  const recarregarAvaliacoes = () => api('GET', `/api/produtos/${encodeURIComponent(slug)}`).then(montarAvaliacoes);
+  $(document).on('click', '[data-editar-avaliacao]', () => { $('#area-avaliar').html(formAvaliacao(minhaAvaliacao)); $('#comentario').trigger('focus'); });
+  $(document).on('click', '[data-cancelar-edicao]', mostrarMinhaAvaliacao);
+  $(document).on('click', '[data-excluir-avaliacao]', async () => {
+    if (!(await RS.confirmar({ titulo: 'Excluir sua avaliação?', mensagem: 'Ela sai da página do produto. Você pode avaliar de novo depois.', botao: 'Excluir' }))) return;
+    api('DELETE', `/api/avaliacoes/${minhaAvaliacao.id}`)
+      .then(r => { aviso(r.mensagem, 'sucesso'); return recarregarAvaliacoes(); })
+      .catch(err => aviso(err.erro, 'erro'));
+  });
 
   // Todas as avaliações vêm de clientes que compraram o produto (o servidor exige a compra).
   function desenharAvaliacoes() {
@@ -418,9 +454,11 @@ $(function () {
       return;
     }
     const $btn = $f.find('button[type="submit"]').prop('disabled', true);
-    api('POST', `/api/produtos/${produto.id}/avaliacoes`, { nota, comentario })
-      .then(r => { aviso(r.mensagem, 'sucesso'); return api('GET', `/api/produtos/${encodeURIComponent(slug)}`); })
-      .then(montarAvaliacoes)
+    const editar = $f.data('editar');
+    (editar
+      ? api('PUT', `/api/avaliacoes/${editar}`, { nota, comentario })
+      : api('POST', `/api/produtos/${produto.id}/avaliacoes`, { nota, comentario }))
+      .then(r => { aviso(r.mensagem, 'sucesso'); return recarregarAvaliacoes(); })
       .catch(err => { aviso(err.erro, 'erro'); $btn.prop('disabled', false); });
   });
 

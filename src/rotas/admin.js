@@ -20,17 +20,48 @@ const express = require('express');
 const fs = require('fs/promises');
 const path = require('path');
 const db = require('../banco/conexao');
-const { texto, gerarSlug, linkSeguro, emailValido, telefoneValido, ICONES_ANUNCIO } = require('../utils/validacao');
-const { TAMANHOS, formatarLista, limparCacheCampanhas } = require('../utils/catalogo');
+const bcrypt = require('bcryptjs');
+const { texto, gerarSlug, linkSeguro, emailValido, telefoneValido, validarEndereco, ICONES_ANUNCIO } = require('../utils/validacao');
+const { cpfValido, formatarCpf } = require('../utils/pagamentos');
+const { enviarCsv } = require('../utils/csv');
+const { cancelarPedido, ErroCancelamento, STATUS_CANCELAVEIS } = require('../utils/cancelamento');
+const { TAMANHOS, formatarLista, limparCacheCampanhas, limparCacheVendas } = require('../utils/catalogo');
 const { limparCachePromocoes } = require('../utils/promocoes');
 const { limparCacheRegras } = require('../utils/regras');
 const { expirarPagamentos } = require('../utils/pagamentos');
 const { registrarStatus, gerarCodigoRastreio, carregarHistoricos } = require('../utils/historico');
 const { exigirAdmin } = require('../middlewares/autenticacao');
+const { registrarAlteracoes, RECURSOS } = require('../utils/registro');
 
 const router = express.Router();
 router.use(exigirAdmin);
+// Toda alteração feita pelo painel entra no histórico (aba "Histórico"), sem cada rota precisar registrar.
+router.use(registrarAlteracoes);
 router.use(require('./relatorios'));
+
+// GET /api/admin/registros?recurso=&busca=&pagina= -> histórico de alterações, 30 por página, do mais novo
+// para o mais antigo. Paginado no servidor, porque a tabela cresce a cada clique no painel.
+const POR_PAGINA_REGISTROS = 30;
+router.get('/registros', async (req, res) => {
+  const condicoes = [];
+  const params = [];
+  if (Object.hasOwn(RECURSOS, req.query.recurso)) { condicoes.push('recurso = ?'); params.push(req.query.recurso); }
+  const busca = texto(req.query.busca, 80);
+  if (busca) {
+    const termo = `%${busca.replace(/[\\%_]/g, '\\$&')}%`;
+    condicoes.push('(item LIKE ? OR usuario_nome LIKE ? OR detalhe LIKE ? OR acao LIKE ?)');
+    params.push(termo, termo, termo, termo);
+  }
+  const where = condicoes.length ? 'WHERE ' + condicoes.join(' AND ') : '';
+  const [[{ total }]] = await db.query(`SELECT COUNT(*) AS total FROM registros ${where}`, params);
+  const paginas = Math.max(1, Math.ceil(total / POR_PAGINA_REGISTROS));
+  const pagina = Math.min(Math.max(parseInt(req.query.pagina, 10) || 1, 1), paginas);
+  const [registros] = await db.query(
+    `SELECT * FROM registros ${where} ORDER BY criado_em DESC, id DESC LIMIT ? OFFSET ?`,
+    [...params, POR_PAGINA_REGISTROS, (pagina - 1) * POR_PAGINA_REGISTROS]
+  );
+  res.json({ registros, total, pagina, paginas, porPagina: POR_PAGINA_REGISTROS, recursos: RECURSOS });
+});
 
 // Imagens só da pasta img/ do próprio site (sem endereços externos nem "..", que subiria de pasta).
 const IMAGEM_LOCAL = /^img\/(?!.*\.\.)[\w/.-]+\.(jpe?g|png|webp|svg)$/i;
@@ -173,8 +204,8 @@ function lerCategoria(body) {
     nome: texto(body.nome, 60),
     slug: gerarSlug(texto(body.slug, 60) || texto(body.nome, 60)).slice(0, 60),
     icone: texto(body.icone, 40) || 'bi-tag',
-    imagem: texto(body.imagem, 255) || null,
-    ordem: parseInt(body.ordem, 10) || 0
+    imagem: texto(body.imagem, 255) || null
+    // A ordem não vem do formulário: muda pelas setas da tabela (PUT /categorias/ordem).
   };
   const erros = {};
   if (c.nome.length < 2) erros.nome = 'Informe o nome da categoria.';
@@ -193,12 +224,30 @@ router.post('/categorias', async (req, res) => {
   const { c, erros } = lerCategoria(req.body);
   if (Object.keys(erros).length) return res.status(400).json({ erro: 'Verifique os campos destacados.', campos: erros });
   try {
-    const [r] = await db.query('INSERT INTO categorias SET ?', [c]);
+    // Categoria nova entra no fim do menu.
+    const [[{ ultima }]] = await db.query('SELECT COALESCE(MAX(ordem), 0) AS ultima FROM categorias');
+    const [r] = await db.query('INSERT INTO categorias SET ?', [{ ...c, ordem: ultima + 1 }]);
     res.status(201).json({ mensagem: 'Categoria cadastrada!', id: r.insertId });
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') return erroSlugCategoria(res);
     throw err;
   }
+});
+
+// PUT /api/admin/categorias/ordem { ids: [3, 1, 2, ...] } -> grava a ordem do menu numa transação:
+// a primeira categoria da lista recebe ordem 1, a segunda 2, e assim por diante.
+// A lista precisa ter exatamente as categorias existentes, sem faltar nem repetir.
+router.put('/categorias/ordem', async (req, res) => {
+  const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).map(n => parseInt(n, 10));
+  const [existentes] = await db.query('SELECT id FROM categorias');
+  const validos = new Set(existentes.map(c => c.id));
+  if (ids.length !== validos.size || new Set(ids).size !== ids.length || !ids.every(id => validos.has(id))) {
+    return res.status(400).json({ erro: 'A lista de categorias está desatualizada. Recarregue a página e tente de novo.' });
+  }
+  await emTransacao(async conn => {
+    for (const [i, id] of ids.entries()) await conn.query('UPDATE categorias SET ordem = ? WHERE id = ?', [i + 1, id]);
+  });
+  res.json({ mensagem: 'Ordem das categorias salva.' });
 });
 
 // UPDATE
@@ -358,6 +407,28 @@ router.post('/produtos', async (req, res) => {
   res.status(201).json({ mensagem: 'Produto cadastrado!', id });
 });
 
+// POST /api/admin/produtos/:id/duplicar -> cria uma cópia para servir de ponto de partida
+// (ex.: o mesmo pôster de outra banda). A cópia nasce INATIVA, com estoque zero (nos tamanhos também),
+// sem promoção e sem destaque: nada aparece na loja nem é vendido antes de o produto ser revisado.
+router.post('/produtos/:id/duplicar', async (req, res) => {
+  const [[o]] = await db.query('SELECT * FROM produtos WHERE id = ?', [req.params.id]);
+  if (!o) return res.status(404).json({ erro: 'Produto não encontrado.' });
+  const nome = `${o.nome} (cópia)`.slice(0, 140);
+  const slug = `${gerarSlug(nome)}-${Date.now().toString(36)}`.slice(0, 160);
+  const id = await emTransacao(async conn => {
+    const [r] = await conn.query('INSERT INTO produtos SET ?', [{
+      categoria_id: o.categoria_id, nome, slug, banda: o.banda, descricao: o.descricao, detalhes: o.detalhes,
+      faixas: o.faixas, ano: o.ano, preco: o.preco, estoque: 0, tem_tamanhos: o.tem_tamanhos,
+      imagem: o.imagem, galeria: o.galeria, edicao_limitada: o.edicao_limitada, destaque: 0, ativo: 0
+    }]);
+    // Os mesmos tamanhos, todos com estoque zero.
+    const [tamanhos] = await conn.query('SELECT tamanho, ordem FROM produto_variacoes WHERE produto_id = ?', [o.id]);
+    await salvarVariacoes(conn, r.insertId, tamanhos.map(t => ({ tamanho: t.tamanho, ordem: t.ordem, estoque: 0 })));
+    return r.insertId;
+  });
+  res.status(201).json({ mensagem: 'Cópia criada (inativa e sem estoque). Revise e ative quando estiver pronta.', id });
+});
+
 // UPDATE: mesmas validações do cadastro; affectedRows = 0 significa que o id não existe (404).
 router.put('/produtos/:id', async (req, res) => {
   const { p, variacoes, erros } = await lerProduto(req.body);
@@ -429,20 +500,82 @@ router.delete('/produtos/:id', async (req, res) => {
 });
 
 // ------------------------------------------------------------------ Pedidos
+// GET /api/admin/pedidos?status=&busca=&pagina= -> uma página da lista, com o total para a paginação.
+// Pedidos é a lista que mais cresce, por isso o filtro e a paginação ficam no SQL (LIMIT/OFFSET),
+// e o navegador recebe só os 20 pedidos da página, com itens e histórico.
+const POR_PAGINA_PEDIDOS = 20;
 router.get('/pedidos', async (req, res) => {
   const condicoes = [];
   const params = [];
   await expirarPagamentos(db);
   if (STATUS_FILTRO.includes(req.query.status)) { condicoes.push('status = ?'); params.push(req.query.status); }
+  // Busca pelo número ("47", "#0047") ou por parte do nome ou do e-mail do cliente.
+  const busca = texto(req.query.busca, 80);
+  if (busca) {
+    const numero = /^#?\d+$/.test(busca) ? parseInt(busca.replace('#', ''), 10) : null;
+    const termo = `%${busca.replace(/[\\%_]/g, '\\$&')}%`;
+    condicoes.push(`(id = ? OR nome_cliente LIKE ? OR email LIKE ?)`);
+    params.push(numero || 0, termo, termo);
+  }
+  const where = condicoes.length ? 'WHERE ' + condicoes.join(' AND ') : '';
+  const [[{ total }]] = await db.query(`SELECT COUNT(*) AS total FROM pedidos ${where}`, params);
+  const paginas = Math.max(1, Math.ceil(total / POR_PAGINA_PEDIDOS));
+  const pagina = Math.min(Math.max(parseInt(req.query.pagina, 10) || 1, 1), paginas);
   const [pedidos] = await db.query(
-    `SELECT * FROM pedidos ${condicoes.length ? 'WHERE ' + condicoes.join(' AND ') : ''} ORDER BY criado_em DESC`, params
+    `SELECT * FROM pedidos ${where} ORDER BY criado_em DESC, id DESC LIMIT ? OFFSET ?`,
+    [...params, POR_PAGINA_PEDIDOS, (pagina - 1) * POR_PAGINA_PEDIDOS]
   );
   if (pedidos.length) {
     const [itens] = await db.query('SELECT * FROM itens_pedido WHERE pedido_id IN (?)', [pedidos.map(p => p.id)]);
     const historicos = await carregarHistoricos(db, pedidos.map(p => p.id));
     for (const p of pedidos) { p.itens = itens.filter(i => i.pedido_id === p.id); p.historico = historicos.get(p.id) || []; }
   }
-  res.json(pedidos);
+  res.json({ pedidos, total, pagina, paginas, porPagina: POR_PAGINA_PEDIDOS });
+});
+
+// ------------------------------------------------------------------ Ações em lote
+// POST /api/admin/lote { recurso, acao, ids } -> aplica a mesma ação a vários registros de uma vez,
+// numa transação só (ou vale para todos, ou para nenhum). As regras são as mesmas das rotas individuais:
+// produto com vendas não é apagado, só desativado.
+const ACOES_LOTE = {
+  produtos: {
+    ativar: (conn, ids) => conn.query('UPDATE produtos SET ativo = 1 WHERE id IN (?)', [ids]),
+    desativar: (conn, ids) => conn.query('UPDATE produtos SET ativo = 0 WHERE id IN (?)', [ids]),
+    excluir: async (conn, ids) => {
+      const [vendidos] = await conn.query('SELECT DISTINCT produto_id FROM itens_pedido WHERE produto_id IN (?)', [ids]);
+      const comVendas = vendidos.map(v => v.produto_id);
+      const semVendas = ids.filter(id => !comVendas.includes(id));
+      if (comVendas.length) await conn.query('UPDATE produtos SET ativo = 0 WHERE id IN (?)', [comVendas]);
+      if (semVendas.length) await conn.query('DELETE FROM produtos WHERE id IN (?)', [semVendas]);
+      return { desativados: comVendas.length };
+    }
+  },
+  avaliacoes: {
+    mostrar: (conn, ids) => conn.query('UPDATE avaliacoes SET visivel = 1 WHERE id IN (?)', [ids]),
+    ocultar: (conn, ids) => conn.query('UPDATE avaliacoes SET visivel = 0 WHERE id IN (?)', [ids]),
+    excluir: (conn, ids) => conn.query('DELETE FROM avaliacoes WHERE id IN (?)', [ids])
+  },
+  mensagens: {
+    lida: (conn, ids) => conn.query('UPDATE mensagens SET lida = 1 WHERE id IN (?)', [ids]),
+    nao_lida: (conn, ids) => conn.query('UPDATE mensagens SET lida = 0 WHERE id IN (?)', [ids]),
+    excluir: (conn, ids) => conn.query('DELETE FROM mensagens WHERE id IN (?)', [ids])
+  }
+};
+router.post('/lote', async (req, res) => {
+  const acoes = ACOES_LOTE[req.body.recurso];
+  const acao = acoes && Object.hasOwn(acoes, req.body.acao) ? acoes[req.body.acao] : null;
+  if (!acao) return res.status(400).json({ erro: 'Ação em lote inválida.' });
+  // Só números inteiros positivos, sem repetição, até 200 de uma vez.
+  const ids = [...new Set((Array.isArray(req.body.ids) ? req.body.ids : []).map(n => parseInt(n, 10)).filter(n => n > 0))];
+  if (!ids.length) return res.status(400).json({ erro: 'Selecione pelo menos um item.' });
+  if (ids.length > 200) return res.status(400).json({ erro: 'Selecione no máximo 200 itens por vez.' });
+  const resultado = (await emTransacao(conn => acao(conn, ids))) || {};
+  const qtd = `${ids.length} ${ids.length === 1 ? 'item' : 'itens'}`;
+  res.json({
+    mensagem: resultado.desativados
+      ? `Pronto: ${qtd}. ${resultado.desativados} ${resultado.desativados === 1 ? 'produto tinha vendas e foi desativado' : 'produtos tinham vendas e foram desativados'} em vez de excluídos.`
+      : `Pronto: ação aplicada a ${qtd}.`
+  });
 });
 
 // O painel só pode enviar os estados previstos no fluxo de acompanhamento do pedido.
@@ -472,15 +605,110 @@ router.patch('/pedidos/:id', async (req, res) => {
   res.json({ mensagem: 'Status do pedido atualizado!' });
 });
 
+// POST /api/admin/pedidos/:id/cancelar -> a loja cancela um pedido ainda não enviado (falta de estoque,
+// pedido de teste, pedido do cliente por telefone...). Usa a mesma função do cancelamento pelo cliente:
+// os itens voltam ao estoque, o cupom é liberado, o cashback é desfeito e o valor pago é estornado.
+router.post('/pedidos/:id/cancelar', async (req, res) => {
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const { estornado } = await cancelarPedido(conn, parseInt(req.params.id, 10) || 0, null);
+    await conn.commit();
+    limparCacheVendas();
+    res.json({
+      mensagem: estornado
+        ? 'Pedido cancelado. O valor pago será estornado ao cliente (simulação) e os itens voltaram ao estoque.'
+        : 'Pedido cancelado. Nada foi cobrado e os itens voltaram ao estoque.'
+    });
+  } catch (err) {
+    await conn.rollback();
+    if (err instanceof ErroCancelamento) return res.status(err.status).json({ erro: err.message });
+    throw err;
+  } finally {
+    conn.release();
+  }
+});
+
+// PUT /api/admin/pedidos/:id/entrega -> corrige o endereço de entrega (e o telefone) antes do envio.
+// O frete já cobrado não muda: a correção é para erros de digitação, não para trocar de cidade.
+router.put('/pedidos/:id/entrega', async (req, res) => {
+  const { dados: d, erros } = validarEndereco(req.body);
+  const telefone = texto(req.body.telefone, 20);
+  if (!telefoneValido(telefone)) erros.telefone = 'Informe um telefone com DDD.';
+  if (Object.keys(erros).length) return res.status(400).json({ erro: 'Verifique os campos destacados.', campos: erros });
+  const [r] = await db.query(
+    `UPDATE pedidos SET cep = ?, endereco = ?, numero = ?, complemento = ?, bairro = ?, cidade = ?, uf = ?, telefone = ?
+      WHERE id = ? AND status IN (?)`,
+    [d.cep, d.endereco, d.numero, d.complemento || null, d.bairro, d.cidade, d.uf, telefone, req.params.id, STATUS_CANCELAVEIS]
+  );
+  if (!r.affectedRows) return res.status(409).json({ erro: 'Só dá para alterar a entrega de pedidos que ainda não foram enviados.' });
+  res.json({ mensagem: 'Endereço de entrega atualizado.' });
+});
+
 // ------------------------------------------------------------------ Usuários
 router.get('/usuarios', async (req, res) => {
   const [linhas] = await db.query(
-    `SELECT u.id, u.nome, u.email, u.telefone, u.perfil, u.bloqueado, u.criado_em,
+    `SELECT u.id, u.nome, u.email, u.telefone, u.cpf, u.perfil, u.bloqueado, u.criado_em,
             COUNT(p.id) AS pedidos, COALESCE(SUM(p.total), 0) AS totalGasto
        FROM usuarios u LEFT JOIN pedidos p ON p.usuario_id = u.id
       GROUP BY u.id ORDER BY u.criado_em DESC`
   );
   res.json(linhas);
+});
+
+// Valida o formulário de usuário do painel. A senha é obrigatória só ao criar; na edição,
+// deixá-la em branco mantém a atual. As regras são as mesmas do cadastro feito pelo cliente.
+function validarUsuario(body, criando) {
+  const d = {
+    nome: texto(body.nome, 120),
+    email: texto(body.email, 160).toLowerCase(),
+    telefone: texto(body.telefone, 20),
+    cpf: texto(body.cpf, 14),
+    perfil: body.perfil === 'admin' ? 'admin' : 'cliente',
+    senha: String(body.senha || '')
+  };
+  const erros = {};
+  if (d.nome.length < 3) erros.nome = 'Informe o nome completo.';
+  if (!emailValido(d.email)) erros.email = 'Informe um e-mail válido.';
+  if (d.telefone && !telefoneValido(d.telefone)) erros.telefone = 'Informe um telefone com DDD.';
+  if (d.cpf && !cpfValido(d.cpf)) erros.cpf = 'Informe um CPF válido.';
+  if ((criando || d.senha) && d.senha.length < 6) erros.senha = 'A senha deve ter pelo menos 6 caracteres.';
+  return { d, erros };
+}
+
+// POST /api/admin/usuarios -> cria uma conta (cliente ou administrador) já com senha definida.
+router.post('/usuarios', async (req, res) => {
+  const { d, erros } = validarUsuario(req.body, true);
+  if (Object.keys(erros).length) return res.status(400).json({ erro: 'Verifique os campos destacados.', campos: erros });
+  const [[existe]] = await db.query('SELECT id FROM usuarios WHERE email = ?', [d.email]);
+  if (existe) return res.status(409).json({ erro: 'Este e-mail já está cadastrado.', campos: { email: 'E-mail já cadastrado.' } });
+  // Só o hash da senha é gravado, como no cadastro do site.
+  const [r] = await db.query(
+    'INSERT INTO usuarios (nome, email, senha_hash, telefone, cpf, perfil) VALUES (?, ?, ?, ?, ?, ?)',
+    [d.nome, d.email, await bcrypt.hash(d.senha, 10), d.telefone || null, d.cpf ? formatarCpf(d.cpf) : null, d.perfil]
+  );
+  res.status(201).json({ mensagem: d.perfil === 'admin' ? 'Administrador cadastrado.' : 'Cliente cadastrado.', id: r.insertId });
+});
+
+// PUT /api/admin/usuarios/:id -> edita nome, e-mail, telefone, CPF, perfil e (se preenchida) a senha.
+// O administrador não pode tirar o próprio perfil de admin, para não perder o acesso ao painel.
+router.put('/usuarios/:id', async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const { d, erros } = validarUsuario(req.body, false);
+  if (id === req.session.usuario.id && d.perfil !== 'admin') erros.perfil = 'Você não pode tirar o próprio acesso de administrador.';
+  if (Object.keys(erros).length) return res.status(400).json({ erro: 'Verifique os campos destacados.', campos: erros });
+  const [[existe]] = await db.query('SELECT id FROM usuarios WHERE email = ? AND id <> ?', [d.email, id]);
+  if (existe) return res.status(409).json({ erro: 'Este e-mail já está cadastrado.', campos: { email: 'E-mail já usado por outra conta.' } });
+  const [r] = await db.query(
+    'UPDATE usuarios SET nome = ?, email = ?, telefone = ?, cpf = ?, perfil = ? WHERE id = ?',
+    [d.nome, d.email, d.telefone || null, d.cpf ? formatarCpf(d.cpf) : null, d.perfil, id]
+  );
+  if (!r.affectedRows) return res.status(404).json({ erro: 'Usuário não encontrado.' });
+  if (d.senha) {
+    // Senha nova invalida um link de recuperação que ainda esteja pendente.
+    await db.query('UPDATE usuarios SET senha_hash = ?, token_recuperacao = NULL, token_expira = NULL WHERE id = ?', [await bcrypt.hash(d.senha, 10), id]);
+  }
+  res.json({ mensagem: d.senha ? 'Dados e senha atualizados.' : 'Dados atualizados.' });
 });
 
 router.patch('/usuarios/:id', async (req, res) => {
@@ -491,6 +719,30 @@ router.patch('/usuarios/:id', async (req, res) => {
   );
   if (!r.affectedRows) return res.status(404).json({ erro: 'Cliente não encontrado.' });
   res.json({ mensagem: req.body.bloqueado ? 'Conta bloqueada.' : 'Conta desbloqueada.' });
+});
+
+// DELETE /api/admin/usuarios/:id -> exclui a conta de um cliente.
+// Mesma regra dos produtos e cupons: quem já fez pedidos só é bloqueado, porque os pedidos guardam o
+// histórico de vendas (e a chave estrangeira impede apagar o usuário). Administradores não são excluídos.
+// Endereços, carrinho, favoritos e cashback saem junto (ON DELETE CASCADE); avise-me e uso de cupons
+// ficam sem dono (ON DELETE SET NULL); as avaliações são apagadas aqui, na mesma transação.
+router.delete('/usuarios/:id', async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (id === req.session.usuario.id) return res.status(400).json({ erro: 'Você não pode excluir a própria conta.' });
+  const [[u]] = await db.query(
+    'SELECT u.perfil, (SELECT COUNT(*) FROM pedidos p WHERE p.usuario_id = u.id) AS pedidos FROM usuarios u WHERE u.id = ?', [id]
+  );
+  if (!u) return res.status(404).json({ erro: 'Cliente não encontrado.' });
+  if (u.perfil !== 'cliente') return res.status(400).json({ erro: 'Contas de administrador não podem ser excluídas pelo painel.' });
+  if (u.pedidos > 0) {
+    await db.query('UPDATE usuarios SET bloqueado = 1 WHERE id = ?', [id]);
+    return res.json({ mensagem: 'O cliente tem pedidos, então a conta foi bloqueada em vez de excluída (o histórico de vendas fica guardado).' });
+  }
+  await emTransacao(async conn => {
+    await conn.query('DELETE FROM avaliacoes WHERE usuario_id = ?', [id]);
+    await conn.query('DELETE FROM usuarios WHERE id = ?', [id]);
+  });
+  res.json({ mensagem: 'Conta excluída.' });
 });
 
 // ------------------------------------------------------------------ Avaliações
@@ -509,6 +761,13 @@ router.patch('/avaliacoes/:id', async (req, res) => {
   res.json({ mensagem: req.body.visivel ? 'Avaliação visível na loja.' : 'Avaliação ocultada.' });
 });
 
+// DELETE /api/admin/avaliacoes/:id -> apaga a avaliação (a média do produto é recalculada na consulta).
+router.delete('/avaliacoes/:id', async (req, res) => {
+  const [r] = await db.query('DELETE FROM avaliacoes WHERE id = ?', [req.params.id]);
+  if (!r.affectedRows) return res.status(404).json({ erro: 'Avaliação não encontrada.' });
+  res.json({ mensagem: 'Avaliação excluída.' });
+});
+
 // ------------------------------------------------------------------ Mensagens
 router.get('/mensagens', async (req, res) => {
   const [linhas] = await db.query('SELECT * FROM mensagens ORDER BY lida ASC, criado_em DESC');
@@ -519,6 +778,21 @@ router.patch('/mensagens/:id', async (req, res) => {
   const [r] = await db.query('UPDATE mensagens SET lida = ? WHERE id = ?', [req.body.lida ? 1 : 0, req.params.id]);
   if (!r.affectedRows) return res.status(404).json({ erro: 'Mensagem não encontrada.' });
   res.json({ mensagem: 'Mensagem atualizada.' });
+});
+
+// POST /api/admin/mensagens/:id/resposta -> grava (ou corrige) a resposta da loja.
+// A mensagem passa a contar como lida, e o cliente vê a resposta na aba "Mensagens" da conta.
+router.post('/mensagens/:id/resposta', async (req, res) => {
+  const resposta = texto(req.body.resposta, 2000);
+  if (resposta.length < 5) {
+    return res.status(400).json({ erro: 'Verifique os campos destacados.', campos: { resposta: 'Escreva a resposta (pelo menos 5 caracteres).' } });
+  }
+  const [r] = await db.query(
+    'UPDATE mensagens SET resposta = ?, respondida_em = NOW(), lida = 1 WHERE id = ?',
+    [resposta, req.params.id]
+  );
+  if (!r.affectedRows) return res.status(404).json({ erro: 'Mensagem não encontrada.' });
+  res.json({ mensagem: 'Resposta enviada. O cliente vai vê-la em "Minha conta", na aba Mensagens.' });
 });
 
 router.delete('/mensagens/:id', async (req, res) => {
@@ -912,6 +1186,36 @@ router.patch('/avise-me/:id', async (req, res) => {
   );
   if (!r.affectedRows) return res.status(404).json({ erro: 'Pedido de aviso não encontrado.' });
   res.json({ mensagem: req.body.notificado ? 'Marcado como avisado (e-mail simulado).' : 'Aviso voltou para pendente.' });
+});
+
+// ------------------------------------------------------------------ Newsletter
+// Os inscritos vêm do rodapé da loja. A chave da tabela é o próprio e-mail; cada linha indica
+// se o e-mail tem conta na loja e se já usou um cupom que exige a newsletter (como o ROCK10).
+router.get('/newsletter', async (req, res) => {
+  const [linhas] = await db.query(
+    `SELECT n.email, n.criado_em, u.nome,
+            (SELECT COUNT(*) FROM cupons_uso cu JOIN cupons c ON c.id = cu.cupom_id
+              WHERE c.exige_newsletter = 1 AND cu.email = n.email) AS cuponsUsados
+       FROM newsletter n LEFT JOIN usuarios u ON u.email = n.email
+      ORDER BY n.criado_em DESC`
+  );
+  res.json(linhas);
+});
+
+// GET /api/admin/newsletter/csv -> planilha com os inscritos (para importar numa ferramenta de e-mail)
+router.get('/newsletter/csv', async (req, res) => {
+  const [linhas] = await db.query(
+    'SELECT n.email, u.nome, n.criado_em FROM newsletter n LEFT JOIN usuarios u ON u.email = n.email ORDER BY n.criado_em'
+  );
+  enviarCsv(res, 'riff-store-newsletter.csv', ['E-mail', 'Nome (se tiver conta)', 'Inscrito em'],
+    linhas.map(l => [l.email, l.nome || '', l.criado_em]));
+});
+
+// DELETE /api/admin/newsletter/:email -> descadastra o e-mail (o cliente pode se inscrever de novo)
+router.delete('/newsletter/:email', async (req, res) => {
+  const [r] = await db.query('DELETE FROM newsletter WHERE email = ?', [String(req.params.email).toLowerCase()]);
+  if (!r.affectedRows) return res.status(404).json({ erro: 'E-mail não encontrado na newsletter.' });
+  res.json({ mensagem: 'E-mail removido da newsletter.' });
 });
 
 router.delete('/avise-me/:id', async (req, res) => {

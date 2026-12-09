@@ -52,7 +52,7 @@ router.get('/categorias', async (req, res) => {
     `SELECT c.id, c.nome, c.slug, c.icone, c.imagem, COUNT(p.id) AS total
        FROM categorias c
        LEFT JOIN produtos p ON p.categoria_id = c.id AND p.ativo = 1
-      GROUP BY c.id ORDER BY c.ordem`
+      GROUP BY c.id ORDER BY c.ordem, c.nome`
   );
   res.json(linhas);
 });
@@ -311,17 +311,20 @@ router.get('/produtos/:slug', async (req, res) => {
     .filter(k => k.economia > 0);
 
   // Informa se o usuário logado pode avaliar (comprou e ainda não avaliou)
+  // A avaliação do próprio cliente volta à parte (mesmo se o painel a ocultou), para ele editar ou excluir.
   let podeAvaliar = false;
+  let minhaAvaliacao = null;
   const usuario = req.session.usuario;
   if (usuario) {
     const [[compra]] = await db.query(
       `SELECT 1 AS ok FROM itens_pedido i JOIN pedidos pe ON pe.id = i.pedido_id
         WHERE pe.usuario_id = ? AND i.produto_id = ? AND pe.status <> 'cancelado' LIMIT 1`, [usuario.id, linha.id]
     );
-    const [[jaAvaliou]] = await db.query(
-      'SELECT 1 AS ok FROM avaliacoes WHERE usuario_id = ? AND produto_id = ?', [usuario.id, linha.id]
+    const [[minha]] = await db.query(
+      'SELECT id, nota, comentario, visivel, criado_em FROM avaliacoes WHERE usuario_id = ? AND produto_id = ?', [usuario.id, linha.id]
     );
-    podeAvaliar = !!compra && !jaAvaliou;
+    if (minha) minhaAvaliacao = { id: minha.id, nota: minha.nota, comentario: minha.comentario, visivel: !!minha.visivel, data: minha.criado_em };
+    podeAvaliar = !!compra && !minha;
   }
 
   const [produto, ...outros] = await formatarLista(db, [linha, ...relacionados, ...compreJunto]);
@@ -338,7 +341,8 @@ router.get('/produtos/:slug', async (req, res) => {
         : a.nome
     })),
     relacionados: outros.slice(0, relacionados.length),
-    podeAvaliar
+    podeAvaliar,
+    minhaAvaliacao
   });
 });
 
@@ -368,6 +372,28 @@ router.post('/produtos/:id/avaliacoes', exigirLogin, async (req, res) => {
     throw err;
   }
   res.status(201).json({ mensagem: 'Obrigado pela avaliação!' });
+});
+
+// PUT /api/avaliacoes/:id -> o cliente corrige a nota e o comentário da própria avaliação.
+// O "AND usuario_id = ?" garante que ninguém edita a avaliação de outra conta (responde 404, como se não existisse).
+router.put('/avaliacoes/:id', exigirLogin, async (req, res) => {
+  const nota = parseInt(req.body.nota, 10);
+  const comentario = texto(req.body.comentario, 1000);
+  if (!(nota >= 1 && nota <= 5)) return res.status(400).json({ erro: 'Escolha uma nota de 1 a 5 estrelas.' });
+  if (comentario.length < 10) return res.status(400).json({ erro: 'Escreva um comentário com pelo menos 10 caracteres.' });
+  const [r] = await db.query(
+    'UPDATE avaliacoes SET nota = ?, comentario = ? WHERE id = ? AND usuario_id = ?',
+    [nota, comentario, req.params.id, req.session.usuario.id]
+  );
+  if (!r.affectedRows) return res.status(404).json({ erro: 'Avaliação não encontrada.' });
+  res.json({ mensagem: 'Avaliação atualizada.' });
+});
+
+// DELETE /api/avaliacoes/:id -> o cliente apaga a própria avaliação (e pode avaliar de novo depois).
+router.delete('/avaliacoes/:id', exigirLogin, async (req, res) => {
+  const [r] = await db.query('DELETE FROM avaliacoes WHERE id = ? AND usuario_id = ?', [req.params.id, req.session.usuario.id]);
+  if (!r.affectedRows) return res.status(404).json({ erro: 'Avaliação não encontrada.' });
+  res.json({ mensagem: 'Avaliação excluída.' });
 });
 
 // POST /api/avise-me { produtoId, tamanho, email } -> pede aviso quando o produto (ou tamanho) voltar.

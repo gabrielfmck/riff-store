@@ -74,6 +74,16 @@ html { scroll-behavior: smooth; }
 @supports not selector(::-webkit-scrollbar) {
   html { scrollbar-color: var(--rs-vermelho) var(--rs-preto); scrollbar-width: thin; }
 }
+/* Áreas roláveis dentro da página (tabelas, listas, modais): barra fina e discreta, sem a faixa preta,
+   que fica pesada sobre cartões brancos. A barra preta e vermelha fica só na rolagem da página. */
+body *::-webkit-scrollbar { width: 8px; height: 8px; }
+body *::-webkit-scrollbar-track { background: transparent; }
+body *::-webkit-scrollbar-thumb { background: #c4c4c4; border: 2px solid transparent; border-radius: 8px; background-clip: padding-box; }
+body *::-webkit-scrollbar-thumb:hover { background: var(--rs-vermelho); background-clip: padding-box; }
+body *::-webkit-scrollbar-corner { background: transparent; }
+@supports not selector(::-webkit-scrollbar) {
+  body * { scrollbar-color: #c4c4c4 transparent; scrollbar-width: thin; }
+}
 body {
   font-family: var(--rs-fonte-texto);
   background: var(--rs-branco);
@@ -950,6 +960,8 @@ img { max-width: 100%; }
 .rs-remover:hover { color: var(--rs-vermelho); background: rgba(176, 17, 22, .08); }
 
 .rs-resumo { background: var(--rs-cinza-claro); border-radius: 18px; padding: 1.6rem; position: sticky; top: 96px; }
+/* Na confirmação do pedido há botões logo abaixo do resumo: ele não fica fixo para não cobri-los. */
+.rs-resumo.rs-resumo-estatico { position: static; }
 .rs-resumo h2 { font-size: 1.9rem; }
 .rs-resumo-linha { display: flex; justify-content: space-between; padding: .45rem 0; font-size: .95rem; }
 .rs-resumo-desconto strong { color: #146c43; }
@@ -1212,6 +1224,20 @@ img { max-width: 100%; }
 .rs-grafico .barra strong { font-size: .72rem; }
 .rs-mensagem { border-left: 4px solid transparent; }
 .rs-mensagem.nao-lida { border-left-color: var(--rs-vermelho); background: #fff; }
+/* Resposta da loja (painel e "Minha conta") e a mensagem original citada no modal de resposta. */
+.rs-resposta { background: #eaf6ef; border-left: 3px solid #198754; border-radius: 10px; padding: .75rem 1rem; }
+.rs-resposta-original { background: var(--rs-cinza-claro); border-radius: 10px; padding: .75rem 1rem; overflow-wrap: anywhere; }
+.rs-mensagem-cliente { border: 1px solid var(--rs-cinza-borda); border-radius: 14px; padding: 1rem 1.2rem; overflow-wrap: anywhere; }
+.rs-mensagem-cliente + .rs-mensagem-cliente { margin-top: .9rem; }
+/* Barra de ações em lote do painel: aparece quando há itens marcados e fica presa no topo ao rolar. */
+.rs-lote { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .55rem .8rem; margin-bottom: .75rem;
+  background: #fff4f4; border: 1px solid #f1aeb5; border-radius: 12px; position: sticky; top: .5rem; z-index: 5; }
+.rs-lote strong { font-size: .9rem; margin-right: .25rem; }
+/* Paginação do painel nas cores da loja. */
+.pagination { --bs-pagination-color: var(--rs-preto); --bs-pagination-active-bg: var(--rs-vermelho); --bs-pagination-active-border-color: var(--rs-vermelho);
+  --bs-pagination-hover-color: var(--rs-vermelho); --bs-pagination-focus-color: var(--rs-vermelho); }
+/* Ação irreversível (excluir a conta): borda vermelha para não ser confundida com as outras. */
+.rs-zona-perigo { border: 1px solid #f1aeb5; }
 @media (max-width: 991.98px) {
   .rs-admin { grid-template-columns: 1fr; }
   .rs-admin-menu { padding: .8rem; overflow-x: auto; }
@@ -2006,6 +2032,8 @@ body[data-pagina="home"] .rs-footer { margin-top: 0; }
 /* Rótulos .visually-hidden são absolutos: sem um ancestral posicionado, os que ficam dentro de
    tabelas roláveis escapavam do contêiner e criavam rolagem lateral na página inteira (painel, celular). */
 .table-responsive { position: relative; }
+/* Tabelas só rolam na horizontal: sem isto, o 1 px desses rótulos criava uma barra vertical à toa. */
+.table-responsive { overflow-y: hidden; }
 #filtro-status { min-width: 11rem; }
 
 /* Setas do banner: até 1199 px a margem lateral do container é estreita e a seta cobria o título.

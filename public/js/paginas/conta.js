@@ -18,7 +18,7 @@ $(function () {
   // Abre a aba indicada no endereço (ex.: conta.html#enderecos) e mantém o # ao trocar de aba.
   function abrirAbaDoEndereco() {
     const aba = location.hash.slice(1);
-    if (['pedidos', 'dados', 'enderecos', 'favoritos', 'cashback', 'seguranca'].includes(aba)) bootstrap.Tab.getOrCreateInstance(`#aba-${aba}`).show();
+    if (['pedidos', 'dados', 'enderecos', 'favoritos', 'cashback', 'mensagens', 'seguranca'].includes(aba)) bootstrap.Tab.getOrCreateInstance(`#aba-${aba}`).show();
   }
   $('.rs-conta-menu [data-bs-toggle="tab"]').on('shown.bs.tab', function () { history.replaceState(null, '', `#${this.id.replace('aba-', '')}`); });
   window.addEventListener('hashchange', abrirAbaDoEndereco);
@@ -37,7 +37,35 @@ $(function () {
     carregarEnderecos();
     carregarFavoritos();
     carregarCashback();
+    carregarMensagens();
   });
+
+  // ------------------------------------------------------------------ Mensagens (Fale conosco)
+  // O servidor busca pelo e-mail da sessão; a aba mostra cada mensagem com a resposta da loja, se houver.
+  const ASSUNTOS = { duvida: 'Dúvida sobre produto', pedido: 'Meu pedido', troca: 'Troca ou devolução', sugestao: 'Sugestão', outro: 'Outro assunto' };
+  function carregarMensagens() {
+    api('GET', '/api/mensagens/minhas').then(lista => {
+      const respondidas = lista.filter(m => m.resposta).length;
+      $('#badge-respostas').text(respondidas).prop('hidden', !respondidas)
+        .attr('aria-label', `${respondidas} ${respondidas === 1 ? 'resposta' : 'respostas'}`);
+      $('#conta-mensagens').html(lista.length
+        ? lista.map(m => `
+          <article class="rs-mensagem-cliente">
+            <div class="d-flex justify-content-between flex-wrap gap-2 mb-2">
+              <span class="badge text-bg-light border">${ASSUNTOS[m.assunto] || esc(m.assunto)}</span>
+              <small class="text-secondary">${dataHora(m.criado_em)}</small>
+            </div>
+            <p class="mb-3" style="white-space:pre-line">${esc(m.mensagem)}</p>
+            ${m.resposta
+              ? `<div class="rs-resposta">
+                  <small class="d-block text-secondary mb-1"><i class="bi bi-reply me-1" aria-hidden="true"></i>Resposta da Riff Store · ${dataHora(m.respondida_em)}</small>
+                  <p class="mb-0" style="white-space:pre-line">${esc(m.resposta)}</p>
+                </div>`
+              : '<small class="text-secondary"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Aguardando resposta (até 2 dias úteis).</small>'}
+          </article>`).join('')
+        : '<p class="text-secondary">Você ainda não enviou mensagens. Dúvidas sobre produtos, pedidos ou trocas? <a href="contato.html">Fale conosco</a>.</p>');
+    }).catch(err => $('#conta-mensagens').html(`<div class="alert alert-danger">${esc(err.erro)}</div>`));
+  }
 
   // ------------------------------------------------------------------ Cashback
   // Saldo e extrato calculados pelo servidor; aqui só a apresentação.
@@ -173,6 +201,24 @@ $(function () {
   });
 
   // ------------------------------------------------------------------ Senha
+  // Exclusão da conta: senha + confirmação. O servidor recusa se houver pedido em andamento.
+  $('#form-excluir-conta').on('submit', async function (e) {
+    e.preventDefault();
+    const $f = $(this);
+    limparErros($f);
+    const senha = $('#excluir-senha').val();
+    if (!senha) return mostrarErros($f, { senha: 'Digite sua senha.' });
+    if (!(await RS.confirmar({ titulo: 'Excluir sua conta?', mensagem: 'Seus dados pessoais, endereços, favoritos, avaliações e o saldo de cashback serão apagados. Não dá para desfazer.', botao: 'Excluir conta' }))) return;
+    const $btn = $f.find('[type=submit]').prop('disabled', true);
+    api('DELETE', '/api/auth/conta', { senha })
+      .then(r => {
+        carrinho.limpar && carrinho.limpar();
+        aviso(r.mensagem, 'sucesso');
+        setTimeout(() => { location.href = 'index.html'; }, 1500);
+      })
+      .catch(err => { (err.campos && Object.keys(err.campos).length ? mostrarErros($f, err.campos) : aviso(err.erro, 'erro')); $btn.prop('disabled', false); });
+  });
+
   $('#form-senha').on('submit', function (e) {
     e.preventDefault();
     const $f = $(this);

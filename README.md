@@ -16,16 +16,23 @@ Todas as operações gravam no MySQL e aparecem na loja na hora. No painel (`adm
 
 | Cadastro | Create | Read (consulta e busca) | Update | Delete |
 | --- | --- | --- | --- | --- |
-| **Produtos** | Novo produto, com envio de foto do computador | Tabela com busca por nome ou banda e filtros | Edição completa e ajuste rápido de estoque na tabela | Exclui; se o produto já tem vendas, só desativa para manter o histórico |
-| **Categorias** | Nova categoria (nome, endereço, ícone e foto) | Tabela com a quantidade de produtos | Edição | Só categorias sem produtos |
+| **Produtos** | Novo produto, com envio de foto do computador, ou **duplicar** um existente (a cópia nasce inativa e sem estoque) | Tabela com busca por nome ou banda e filtros | Edição completa e ajuste rápido de estoque na tabela | Exclui; se o produto já tem vendas, só desativa para manter o histórico |
+| **Categorias** | Nova categoria (nome, endereço, ícone e foto), que entra no fim do menu | Tabela com a quantidade de produtos | Edição e ordem do menu pelas setas ↑ ↓ | Só categorias sem produtos |
 | **Cupons** | Novo cupom com regras | Tabela com usos e total de desconto | Edição e ativar/desativar | Exclui; se já foi usado, só desativa |
 | **Banners, anúncios, campanhas, kits e regras progressivas** | Novo cadastro | Tabelas no painel | Edição e ativar/desativar | Exclusão |
-| **Pedidos** | Feitos pelo cliente no checkout | Lista com filtro por status | Mudança de status (gera o rastreio ao enviar) | Cliente cancela pedido não enviado |
-| **Mensagens do contato** | Enviadas pelo formulário da loja | Lista no painel | Marcar como lida | Exclusão |
+| **Pedidos** | Feitos pelo cliente no checkout | Lista com filtro por status | Mudança de status (gera o rastreio ao enviar) e correção do endereço de entrega antes do envio | Cancelamento antes do envio, pelo cliente ou pelo painel (estoque, cupom e cashback voltam) |
+| **Usuários** | Cadastro pelo próprio cliente ou pelo painel (cliente ou administrador, com senha) | Tabela com pedidos e total gasto | Edição de nome, e-mail, telefone, CPF, perfil e senha; bloquear e desbloquear | Exclui clientes sem pedidos; quem já comprou é só bloqueado, e administradores não são excluídos |
+| **Avaliações** | Feitas pelo cliente que comprou o produto | Página do produto e tabela no painel | O cliente edita a própria; o painel mostra ou oculta na loja | Pelo cliente (a própria) ou pelo painel |
+| **Newsletter** | Inscrição pelo rodapé da loja | Tabela no painel com busca e exportação CSV | – | Descadastro pelo painel |
+| **Mensagens do contato** | Enviadas pelo formulário da loja | Lista no painel; o cliente vê as suas em "Minha conta" | Marcar como lida, responder (a resposta aparece na conta do cliente) | Exclusão |
 
-Na área do cliente (`conta.html`): cadastro da conta, **endereços** (cadastrar, listar, editar, definir padrão e excluir), dados pessoais e senha, favoritos e avaliações de produtos comprados.
+Na área do cliente (`conta.html`): cadastro da conta, **endereços** (cadastrar, listar, editar, definir padrão e excluir), dados pessoais e senha, favoritos, avaliações de produtos comprados (criar, editar e excluir), mensagens do Fale conosco com as respostas da loja e **exclusão da própria conta** (com a senha; quem tem pedidos concluídos tem os dados pessoais apagados e os pedidos ficam no histórico; com pedido em andamento, a exclusão espera).
 
 As exclusões pedem confirmação numa janela própria da loja, e o servidor valida todos os campos de novo (a validação do navegador pode ser burlada), devolvendo o erro de cada campo para o formulário destacar.
+
+As listas do painel têm **busca e filtros** (produtos, pedidos, usuários, avaliações, mensagens e newsletter) e **paginação** de 20 itens. Pedidos, a lista que mais cresce, são filtrados e paginados no servidor (`LIMIT`/`OFFSET`); as demais, no navegador. Produtos, avaliações e mensagens aceitam **ações em lote**: marque as linhas e escolha ativar/desativar, mostrar/ocultar, marcar como lidas ou excluir. A ação vai numa requisição só (`POST /api/admin/lote`), executada numa transação, com as mesmas regras das ações individuais.
+
+**Histórico de alterações:** a aba *Histórico* do painel mostra tudo o que foi criado, editado ou excluído, com quem fez, quando, o item e a mensagem de resultado, com busca, filtro por tipo e paginação no servidor. O registro é automático: um middleware só ([registro.js](src/utils/registro.js)), instalado nas rotas `/api/admin`, anota cada alteração que deu certo. Assim nenhuma rota precisa lembrar de registrar, e o corpo da requisição (que pode ter senhas) nunca é gravado. Registros com mais de um ano são apagados quando o servidor inicia.
 
 ## Organização do projeto
 
@@ -46,7 +53,7 @@ riff-store/
 │   ├── banco/                    # Conexão, mensagens de erro e compatibilidade
 │   ├── rotas/                    # Autenticação, produtos, pedidos, admin e site
 │   ├── middlewares/              # Controle de acesso, limites de tentativas e fotos em WebP
-│   └── utils/                    # Preços, promoções, cupons, pagamentos, CSV e validação
+│   └── utils/                    # Preços, promoções, cupons, pagamentos, CSV, validação e histórico do painel
 ├── database/
 │   ├── riff_store.sql            # Estrutura e dados iniciais do MySQL
 │   └── init.js                   # Importa esse SQL pelo comando db:init

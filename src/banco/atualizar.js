@@ -587,6 +587,28 @@ async function atualizarBanco() {
     await pool.query('INSERT IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)', [chave, String(valor)]);
   }
 
+  // Resposta às mensagens do Fale conosco, escrita no painel e lida pelo cliente em "Minha conta".
+  if (!(await colunaExiste('mensagens', 'resposta'))) {
+    await pool.query('ALTER TABLE mensagens ADD COLUMN resposta TEXT NULL AFTER lida, ADD COLUMN respondida_em DATETIME NULL AFTER resposta');
+  }
+
+  // Histórico de alterações do painel (src/utils/registro.js). Registros com mais de um ano
+  // são apagados a cada início do servidor, para a tabela não crescer sem limite.
+  await pool.query(`CREATE TABLE IF NOT EXISTS registros (
+    id           INT AUTO_INCREMENT PRIMARY KEY,
+    usuario_id   INT NULL,
+    usuario_nome VARCHAR(120) NOT NULL,
+    acao         VARCHAR(40)  NOT NULL,
+    recurso      VARCHAR(30)  NOT NULL,
+    item_id      VARCHAR(160) NULL,
+    item         VARCHAR(160) NULL,
+    detalhe      VARCHAR(255) NULL,
+    criado_em    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_registros_criado (criado_em),
+    INDEX idx_registros_recurso (recurso)
+  )`);
+  await pool.query('DELETE FROM registros WHERE criado_em < NOW() - INTERVAL 1 YEAR');
+
   // A condição sobre .svg preserva imagens personalizadas e limita a atualização às ilustrações antigas.
   let alterados = 0;
   for (const { slug, imagem, galeria } of imagensLegadas) {

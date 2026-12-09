@@ -35,6 +35,7 @@ async function devolverPedido(conn, pedidoId) {
 /*
  * Cancela um pedido do cliente. Devolve { estornado }: true quando o pagamento já tinha sido
  * aprovado (o valor é estornado, de forma simulada) e false quando nada chegou a ser pago.
+ * usuarioId = null é o painel administrativo cancelando: aí o dono do pedido não é conferido.
  */
 async function cancelarPedido(conn, pedidoId, usuarioId) {
   // FOR UPDATE trava o pedido: dois cliques, ou o vencimento do Pix no mesmo instante,
@@ -43,7 +44,7 @@ async function cancelarPedido(conn, pedidoId, usuarioId) {
     'SELECT id, usuario_id, status, situacao_pagamento FROM pedidos WHERE id = ? FOR UPDATE', [pedidoId]
   );
   // Um pedido de outra conta recebe a mesma resposta de um pedido inexistente.
-  if (!pedido || pedido.usuario_id !== usuarioId) throw new ErroCancelamento(404, 'Pedido não encontrado.');
+  if (!pedido || (usuarioId !== null && pedido.usuario_id !== usuarioId)) throw new ErroCancelamento(404, 'Pedido não encontrado.');
   if (pedido.status === 'cancelado') throw new ErroCancelamento(409, 'Este pedido já está cancelado.');
   if (!STATUS_CANCELAVEIS.includes(pedido.status)) {
     throw new ErroCancelamento(409, 'Este pedido já foi enviado e não pode mais ser cancelado. Veja a política de trocas e devoluções.');

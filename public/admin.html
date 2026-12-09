@@ -33,11 +33,13 @@
         <a class="nav-link" href="#banners" data-secao="banners"><i class="bi bi-images"></i> Banners</a>
         <a class="nav-link" href="#anuncios" data-secao="anuncios"><i class="bi bi-megaphone"></i> Anúncios</a>
         <a class="nav-link" href="#avise-me" data-secao="avise-me"><i class="bi bi-bell"></i> Avise-me <span class="badge rounded-pill" id="badge-avise" hidden></span></a>
+        <a class="nav-link" href="#newsletter" data-secao="newsletter"><i class="bi bi-envelope-paper"></i> Newsletter</a>
         <a class="nav-link" href="#pedidos" data-secao="pedidos"><i class="bi bi-receipt"></i> Pedidos <span class="badge rounded-pill" id="badge-pedidos" hidden></span></a>
         <a class="nav-link" href="#usuarios" data-secao="usuarios"><i class="bi bi-people"></i> Usuários</a>
         <a class="nav-link" href="#avaliacoes" data-secao="avaliacoes"><i class="bi bi-star"></i> Avaliações</a>
         <a class="nav-link" href="#mensagens" data-secao="mensagens"><i class="bi bi-envelope"></i> Mensagens <span class="badge rounded-pill" id="badge-mensagens" hidden></span></a>
         <a class="nav-link" href="#configuracoes" data-secao="configuracoes"><i class="bi bi-gear"></i> Configurações</a>
+        <a class="nav-link" href="#historico" data-secao="historico"><i class="bi bi-clock-history"></i> Histórico</a>
         <hr class="border-secondary my-2 d-none d-lg-block">
         <a class="nav-link" href="index.html"><i class="bi bi-shop"></i> Ver loja</a>
         <button class="nav-link text-start border-0 bg-transparent" type="button" data-sair><i class="bi bi-box-arrow-left"></i> Sair</button>
@@ -186,12 +188,20 @@
             <div class="col-md-3"><label for="filtro-situacao" class="visually-hidden">Situação</label>
               <select class="form-select" id="filtro-situacao"><option value="">Todas as situações</option><option value="esgotado">Esgotados</option><option value="baixo">Estoque baixo (≤ 5)</option><option value="promocao">Em promoção</option><option value="inativo">Inativos</option></select></div>
           </div>
+          <div class="rs-lote" id="lote-produtos" hidden>
+            <strong data-qtd></strong>
+            <button type="button" class="btn btn-sm btn-light" data-lote="produtos" data-acao="ativar"><i class="bi bi-eye me-1" aria-hidden="true"></i>Ativar</button>
+            <button type="button" class="btn btn-sm btn-light" data-lote="produtos" data-acao="desativar"><i class="bi bi-eye-slash me-1" aria-hidden="true"></i>Desativar</button>
+            <button type="button" class="btn btn-sm btn-light text-danger" data-lote="produtos" data-acao="excluir"><i class="bi bi-trash3 me-1" aria-hidden="true"></i>Excluir</button>
+            <button type="button" class="btn btn-sm btn-link ms-auto" data-limpar-selecao="produtos">Limpar seleção</button>
+          </div>
           <div class="table-responsive">
             <table class="table rs-tabela align-middle">
-              <thead><tr><th scope="col">Produto</th><th scope="col">Categoria</th><th scope="col">Preço</th><th scope="col">Estoque</th><th scope="col">Selos</th><th scope="col" class="text-end">Ações</th></tr></thead>
+              <thead><tr><th scope="col" style="width:36px"><input class="form-check-input m-0" type="checkbox" data-selecionar-pagina="produtos" aria-label="Selecionar todos os produtos desta página"></th><th scope="col">Produto</th><th scope="col">Categoria</th><th scope="col">Preço</th><th scope="col">Estoque</th><th scope="col">Selos</th><th scope="col" class="text-end">Ações</th></tr></thead>
               <tbody id="tabela-produtos"></tbody>
             </table>
           </div>
+          <div id="pag-produtos"></div>
         </div>
       </section>
 
@@ -199,8 +209,12 @@
       <section data-painel="pedidos" hidden>
         <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-4">
           <div><span class="rs-kicker">Vendas</span><h1>Pedidos</h1></div>
-          <div><label for="filtro-status" class="visually-hidden">Filtrar por status</label>
-            <select class="form-select" id="filtro-status"><option value="">Todos os status</option><option value="recebido">Recebido</option><option value="em_separacao">Em separação</option><option value="enviado">Enviado</option><option value="entregue">Entregue</option><option value="cancelado">Cancelado</option></select></div>
+          <div class="d-flex flex-wrap gap-2">
+            <label for="busca-pedidos" class="visually-hidden">Buscar pedido</label>
+            <input type="search" class="form-control" id="busca-pedidos" placeholder="Nº, nome ou e-mail" style="max-width:240px">
+            <label for="filtro-status" class="visually-hidden">Filtrar por status</label>
+            <select class="form-select w-auto" id="filtro-status"><option value="">Todos os status</option><option value="recebido">Recebido</option><option value="em_separacao">Em separação</option><option value="enviado">Enviado</option><option value="entregue">Entregue</option><option value="cancelado">Cancelado</option></select>
+          </div>
         </div>
         <div class="rs-cartao">
           <div class="table-responsive">
@@ -209,6 +223,7 @@
               <tbody id="tabela-pedidos"></tbody>
             </table>
           </div>
+          <div id="pag-pedidos"></div>
         </div>
       </section>
 
@@ -224,7 +239,7 @@
           <div class="table-responsive">
             <table class="table rs-tabela align-middle">
               <caption class="visually-hidden">Categorias da loja</caption>
-              <thead><tr><th scope="col">Ordem</th><th scope="col">Categoria</th><th scope="col">Endereço</th><th scope="col">Produtos</th><th scope="col" class="text-end">Ações</th></tr></thead>
+              <thead><tr><th scope="col">Ordem no menu</th><th scope="col">Categoria</th><th scope="col">Endereço</th><th scope="col">Produtos</th><th scope="col" class="text-end">Ações</th></tr></thead>
               <tbody id="tabela-categorias"></tbody>
             </table>
           </div>
@@ -342,16 +357,49 @@
         </div>
       </section>
 
+      <!-- Inscritos na newsletter (formulário do rodapé) -->
+      <section data-painel="newsletter" hidden>
+        <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-4">
+          <div><span class="rs-kicker">Clientes</span><h1>Newsletter</h1></div>
+          <a class="btn btn-rs-sec" href="/api/admin/newsletter/csv" download><i class="bi bi-download me-1" aria-hidden="true"></i> Exportar CSV</a>
+        </div>
+        <p class="small text-secondary">E-mails inscritos pelo rodapé da loja. A inscrição libera os cupons marcados como "exige newsletter", como o ROCK10. Remover um e-mail descadastra a pessoa, que pode se inscrever de novo.</p>
+        <div class="rs-cartao">
+          <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+            <label class="visually-hidden" for="busca-newsletter">Buscar e-mail</label>
+            <input class="form-control" type="search" id="busca-newsletter" placeholder="Buscar e-mail ou nome" style="max-width:320px">
+            <span class="small text-secondary ms-auto" id="total-newsletter"></span>
+          </div>
+          <div class="table-responsive">
+            <table class="table rs-tabela align-middle">
+              <caption class="visually-hidden">E-mails inscritos na newsletter</caption>
+              <thead><tr><th scope="col">E-mail</th><th scope="col">Conta na loja</th><th scope="col">Inscrito em</th><th scope="col">Cupom da newsletter</th><th scope="col" class="text-end">Ações</th></tr></thead>
+              <tbody id="tabela-newsletter"></tbody>
+            </table>
+          </div>
+          <div id="pag-newsletter"></div>
+        </div>
+      </section>
+
       <!-- Usuários -->
       <section data-painel="usuarios" hidden>
-        <div class="mb-4"><span class="rs-kicker">Clientes</span><h1>Usuários</h1></div>
+        <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-4">
+          <div><span class="rs-kicker">Clientes</span><h1>Usuários</h1></div>
+          <button class="btn btn-rs" type="button" id="novo-usuario"><i class="bi bi-plus-lg me-1"></i> Novo usuário</button>
+        </div>
         <div class="rs-cartao">
+          <div class="row g-2 mb-3">
+            <div class="col-md-6"><label for="busca-usuarios" class="visually-hidden">Buscar usuário</label><input type="search" class="form-control" id="busca-usuarios" placeholder="Buscar por nome ou e-mail..."></div>
+            <div class="col-md-3"><label for="filtro-perfil" class="visually-hidden">Perfil</label><select class="form-select" id="filtro-perfil"><option value="">Todos os perfis</option><option value="cliente">Clientes</option><option value="admin">Administradores</option></select></div>
+            <div class="col-md-3"><label for="filtro-situacao-usuario" class="visually-hidden">Situação</label><select class="form-select" id="filtro-situacao-usuario"><option value="">Todas as situações</option><option value="ativo">Ativos</option><option value="bloqueado">Bloqueados</option><option value="compraram">Já compraram</option><option value="nunca">Nunca compraram</option></select></div>
+          </div>
           <div class="table-responsive">
             <table class="table rs-tabela align-middle">
               <thead><tr><th scope="col">Nome</th><th scope="col">E-mail</th><th scope="col">Cadastro</th><th scope="col">Pedidos</th><th scope="col">Total gasto</th><th scope="col">Situação</th><th scope="col" class="text-end">Ações</th></tr></thead>
               <tbody id="tabela-usuarios"></tbody>
             </table>
           </div>
+          <div id="pag-usuarios"></div>
         </div>
       </section>
 
@@ -359,19 +407,69 @@
       <section data-painel="avaliacoes" hidden>
         <div class="mb-4"><span class="rs-kicker">Moderação</span><h1>Avaliações</h1></div>
         <div class="rs-cartao">
+          <div class="row g-2 mb-3">
+            <div class="col-md-6"><label for="busca-avaliacoes" class="visually-hidden">Buscar avaliação</label><input type="search" class="form-control" id="busca-avaliacoes" placeholder="Buscar por produto, cliente ou comentário..."></div>
+            <div class="col-md-3"><label for="filtro-nota" class="visually-hidden">Nota</label><select class="form-select" id="filtro-nota"><option value="">Todas as notas</option><option value="5">5 estrelas</option><option value="4">4 estrelas</option><option value="3">3 estrelas</option><option value="2">2 estrelas</option><option value="1">1 estrela</option></select></div>
+            <div class="col-md-3"><label for="filtro-visivel" class="visually-hidden">Visibilidade</label><select class="form-select" id="filtro-visivel"><option value="">Visíveis e ocultas</option><option value="visivel">Só visíveis</option><option value="oculta">Só ocultas</option></select></div>
+          </div>
+          <div class="rs-lote" id="lote-avaliacoes" hidden>
+            <strong data-qtd></strong>
+            <button type="button" class="btn btn-sm btn-light" data-lote="avaliacoes" data-acao="mostrar"><i class="bi bi-eye me-1" aria-hidden="true"></i>Mostrar na loja</button>
+            <button type="button" class="btn btn-sm btn-light" data-lote="avaliacoes" data-acao="ocultar"><i class="bi bi-eye-slash me-1" aria-hidden="true"></i>Ocultar</button>
+            <button type="button" class="btn btn-sm btn-light text-danger" data-lote="avaliacoes" data-acao="excluir"><i class="bi bi-trash3 me-1" aria-hidden="true"></i>Excluir</button>
+            <button type="button" class="btn btn-sm btn-link ms-auto" data-limpar-selecao="avaliacoes">Limpar seleção</button>
+          </div>
           <div class="table-responsive">
             <table class="table rs-tabela align-middle">
-              <thead><tr><th scope="col">Produto</th><th scope="col">Cliente</th><th scope="col">Nota</th><th scope="col">Comentário</th><th scope="col">Data</th><th scope="col" class="text-end">Visível</th></tr></thead>
+              <thead><tr><th scope="col" style="width:36px"><input class="form-check-input m-0" type="checkbox" data-selecionar-pagina="avaliacoes" aria-label="Selecionar todas as avaliações desta página"></th><th scope="col">Produto</th><th scope="col">Cliente</th><th scope="col">Nota</th><th scope="col">Comentário</th><th scope="col">Data</th><th scope="col" class="text-end">Visível / excluir</th></tr></thead>
               <tbody id="tabela-avaliacoes"></tbody>
             </table>
           </div>
+          <div id="pag-avaliacoes"></div>
         </div>
       </section>
 
       <!-- Mensagens -->
       <section data-painel="mensagens" hidden>
         <div class="mb-4"><span class="rs-kicker">Fale conosco</span><h1>Mensagens</h1></div>
+        <div class="row g-2 mb-3">
+          <div class="col-md-6"><label for="busca-mensagens" class="visually-hidden">Buscar mensagem</label><input type="search" class="form-control" id="busca-mensagens" placeholder="Buscar por nome, e-mail ou texto..."></div>
+          <div class="col-md-3"><label for="filtro-mensagens" class="visually-hidden">Situação</label><select class="form-select" id="filtro-mensagens"><option value="">Todas as mensagens</option><option value="nao_lida">Não lidas</option><option value="sem_resposta">Sem resposta</option><option value="respondida">Respondidas</option></select></div>
+          <div class="col-md-3"><label for="filtro-assunto" class="visually-hidden">Assunto</label><select class="form-select" id="filtro-assunto"><option value="">Todos os assuntos</option><option value="duvida">Dúvida sobre produto</option><option value="pedido">Meu pedido</option><option value="troca">Troca ou devolução</option><option value="sugestao">Sugestão</option><option value="outro">Outro assunto</option></select></div>
+        </div>
+        <div class="rs-lote" id="lote-mensagens" hidden>
+          <strong data-qtd></strong>
+          <button type="button" class="btn btn-sm btn-light" data-lote="mensagens" data-acao="lida"><i class="bi bi-envelope-open me-1" aria-hidden="true"></i>Marcar como lidas</button>
+          <button type="button" class="btn btn-sm btn-light" data-lote="mensagens" data-acao="nao_lida"><i class="bi bi-envelope me-1" aria-hidden="true"></i>Marcar como não lidas</button>
+          <button type="button" class="btn btn-sm btn-light text-danger" data-lote="mensagens" data-acao="excluir"><i class="bi bi-trash3 me-1" aria-hidden="true"></i>Excluir</button>
+          <button type="button" class="btn btn-sm btn-link ms-auto" data-limpar-selecao="mensagens">Limpar seleção</button>
+        </div>
+        <div class="form-check mb-2" id="selecionar-pagina-mensagens" hidden>
+          <input class="form-check-input" type="checkbox" id="sel-pagina-mensagens" data-selecionar-pagina="mensagens">
+          <label class="form-check-label small" for="sel-pagina-mensagens">Selecionar todas desta página</label>
+        </div>
         <div id="lista-mensagens" class="d-grid gap-3"></div>
+        <div id="pag-mensagens"></div>
+      </section>
+
+      <!-- Histórico de alterações feitas no painel -->
+      <section data-painel="historico" hidden>
+        <div class="mb-4"><span class="rs-kicker">Loja</span><h1>Histórico</h1></div>
+        <p class="small text-secondary">Tudo o que foi criado, editado ou excluído pelo painel, com quem fez e quando. O registro é automático e guarda um ano de histórico.</p>
+        <div class="rs-cartao">
+          <div class="row g-2 mb-3">
+            <div class="col-md-8"><label for="busca-historico" class="visually-hidden">Buscar no histórico</label><input type="search" class="form-control" id="busca-historico" placeholder="Buscar por item, pessoa, ação ou detalhe..."></div>
+            <div class="col-md-4"><label for="filtro-recurso" class="visually-hidden">Tipo</label><select class="form-select" id="filtro-recurso"><option value="">Todos os tipos</option></select></div>
+          </div>
+          <div class="table-responsive">
+            <table class="table rs-tabela align-middle">
+              <caption class="visually-hidden">Histórico de alterações do painel</caption>
+              <thead><tr><th scope="col">Quando</th><th scope="col">Quem</th><th scope="col">Ação</th><th scope="col">Item</th><th scope="col">Detalhe</th></tr></thead>
+              <tbody id="tabela-historico"></tbody>
+            </table>
+          </div>
+          <div id="pag-historico"></div>
+        </div>
       </section>
 
       <!-- Configurações -->
@@ -580,8 +678,7 @@
         <div class="modal-body">
           <div class="row g-3">
             <div class="col-12"><label class="form-label" for="cat-nome">Nome *</label><input class="form-control" id="cat-nome" name="nome" maxlength="60" required><div class="invalid-feedback"></div></div>
-            <div class="col-md-8"><label class="form-label" for="cat-slug">Endereço (slug)</label><input class="form-control" id="cat-slug" name="slug" maxlength="60" placeholder="gerado a partir do nome" aria-describedby="cat-slug-ajuda"><div class="invalid-feedback"></div><div class="form-text" id="cat-slug-ajuda">Usado no link: produtos.html?categoria=<strong id="cat-slug-previa">...</strong></div></div>
-            <div class="col-md-4"><label class="form-label" for="cat-ordem">Ordem</label><input class="form-control" id="cat-ordem" name="ordem" type="number" step="1" value="0"></div>
+            <div class="col-12"><label class="form-label" for="cat-slug">Endereço (slug)</label><input class="form-control" id="cat-slug" name="slug" maxlength="60" placeholder="gerado a partir do nome" aria-describedby="cat-slug-ajuda"><div class="invalid-feedback"></div><div class="form-text" id="cat-slug-ajuda">Usado no link: produtos.html?categoria=<strong id="cat-slug-previa">...</strong></div></div>
             <div class="col-md-6"><label class="form-label" for="cat-icone">Ícone</label><select class="form-select" id="cat-icone" name="icone"><option value="bi-tag">Etiqueta</option><option value="bi-vinyl">Disco</option><option value="bi-disc">CD</option><option value="bi-image">Pôster</option><option value="bi-bag">Sacola</option><option value="bi-music-note-beamed">Nota musical</option><option value="bi-headphones">Fone de ouvido</option><option value="bi-gift">Presente</option><option value="bi-star">Estrela</option><option value="bi-cup-hot">Caneca</option></select><div class="invalid-feedback"></div></div>
             <div class="col-md-6"><span class="form-label d-block">Prévia do ícone</span><span class="fs-3" aria-hidden="true"><i class="bi bi-tag" id="cat-icone-previa"></i></span></div>
             <div class="col-12">
@@ -597,6 +694,64 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-rs-sec" data-bs-dismiss="modal">Cancelar</button>
           <button type="submit" class="btn btn-rs">Salvar categoria</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de cadastro/edição de usuário -->
+  <div class="modal fade" id="modal-usuario" tabindex="-1" aria-labelledby="titulo-modal-usuario" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <form class="modal-content" id="form-usuario" novalidate>
+        <div class="modal-header">
+          <h2 class="modal-title h3" id="titulo-modal-usuario">Novo usuário</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6"><label class="form-label" for="u-nome">Nome completo *</label><input class="form-control" id="u-nome" name="nome" maxlength="120" autocomplete="off" required><div class="invalid-feedback"></div></div>
+            <div class="col-md-6"><label class="form-label" for="u-email">E-mail *</label><input class="form-control" id="u-email" name="email" type="email" maxlength="160" autocomplete="off" required><div class="invalid-feedback"></div></div>
+            <div class="col-md-6"><label class="form-label" for="u-telefone">Telefone</label><input class="form-control" id="u-telefone" name="telefone" type="tel" data-mascara="telefone" placeholder="(34) 99999-0000"><div class="invalid-feedback"></div></div>
+            <div class="col-md-6"><label class="form-label" for="u-cpf">CPF</label><input class="form-control" id="u-cpf" name="cpf" data-mascara="cpf" inputmode="numeric" placeholder="000.000.000-00"><div class="invalid-feedback"></div></div>
+            <div class="col-md-6"><label class="form-label" for="u-perfil">Perfil *</label>
+              <select class="form-select" id="u-perfil" name="perfil" aria-describedby="u-perfil-ajuda"><option value="cliente">Cliente</option><option value="admin">Administrador</option></select>
+              <div class="invalid-feedback"></div><div class="form-text" id="u-perfil-ajuda">Administradores acessam este painel.</div></div>
+            <div class="col-md-6"><label class="form-label" for="u-senha" id="u-senha-rotulo">Senha *</label>
+              <div class="rs-senha">
+                <input type="password" class="form-control" id="u-senha" name="senha" autocomplete="new-password" aria-describedby="u-senha-ajuda">
+                <button type="button" aria-label="Mostrar senha"><i class="bi bi-eye"></i></button>
+              </div>
+              <div class="invalid-feedback"></div><div class="form-text" id="u-senha-ajuda">Pelo menos 6 caracteres.</div></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-rs-sec" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-rs">Salvar usuário</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de resposta a uma mensagem do Fale conosco -->
+  <div class="modal fade" id="modal-resposta" tabindex="-1" aria-labelledby="titulo-modal-resposta" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <form class="modal-content" id="form-resposta" novalidate>
+        <div class="modal-header">
+          <h2 class="modal-title h3" id="titulo-modal-resposta">Responder mensagem</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="rs-resposta-original mb-3" id="resposta-original"></div>
+          <div class="rs-campo">
+            <label class="form-label" for="r-resposta">Sua resposta *</label>
+            <textarea class="form-control" id="r-resposta" name="resposta" rows="6" maxlength="2000" required aria-describedby="r-resposta-ajuda"></textarea>
+            <div class="invalid-feedback"></div>
+          </div>
+          <div class="form-text" id="r-resposta-ajuda">O cliente vê a resposta em "Minha conta" &gt; Mensagens, se tiver conta com este e-mail. <a href="#" id="resposta-email" target="_blank" rel="noopener">Enviar também pelo seu e-mail</a></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-rs-sec" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-rs"><i class="bi bi-send me-1" aria-hidden="true"></i>Enviar resposta</button>
         </div>
       </form>
     </div>

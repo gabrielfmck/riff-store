@@ -34,8 +34,8 @@ $(function () {
 
   // ------------------------------------------------------------------ Navegação por seções (#hash)
   const carregadores = {
-    dashboard: carregarResumo, relatorios: carregarRelatorios, produtos: carregarProdutos, categorias: carregarCategorias, cupons: carregarCupons, promocoes: carregarPromocoes, banners: carregarBanners, anuncios: carregarAnuncios, 'avise-me': carregarAviseMe, pedidos: carregarPedidos, usuarios: carregarUsuarios,
-    avaliacoes: carregarAvaliacoes, mensagens: carregarMensagens, configuracoes: carregarConfig
+    dashboard: carregarResumo, relatorios: carregarRelatorios, produtos: carregarProdutos, categorias: carregarCategorias, cupons: carregarCupons, promocoes: carregarPromocoes, banners: carregarBanners, anuncios: carregarAnuncios, 'avise-me': carregarAviseMe, newsletter: carregarNewsletter, pedidos: carregarPedidos, usuarios: carregarUsuarios,
+    avaliacoes: carregarAvaliacoes, mensagens: carregarMensagens, configuracoes: carregarConfig, historico: carregarHistorico
   };
   function abrirSecao() {
     // O # da URL seleciona o painel e permite voltar a ele por um link direto, sem criar outro HTML.
@@ -50,6 +50,109 @@ $(function () {
   window.addEventListener('hashchange', abrirSecao);
 
   const erroTabela = (cols) => err => `<tr><td colspan="${cols}" class="text-danger">${esc(err.erro)}</td></tr>`;
+
+  // ------------------------------------------------------------------ Paginação (compartilhada)
+  // As listas pequenas (produtos, usuários, avaliações, mensagens, newsletter) são paginadas aqui no
+  // navegador; pedidos são paginados pelo servidor, que devolve só a página pedida.
+  // Cada lista tem um <div id="pag-NOME"> abaixo da tabela e uma função que a redesenha.
+  const POR_PAGINA = 20;
+  const paginaDe = {};
+  const redesenhar = {};
+  function paginar(nome, lista) {
+    const paginas = Math.max(1, Math.ceil(lista.length / POR_PAGINA));
+    const pagina = Math.min(paginaDe[nome] || 1, paginas);
+    paginaDe[nome] = pagina;
+    desenharPaginacao(nome, pagina, paginas, lista.length);
+    return lista.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
+  }
+  // "Mostrando 21–40 de 57" + botões. Com muitas páginas, mostra a primeira, a última e as vizinhas da atual.
+  function desenharPaginacao(nome, pagina, paginas, total, porPagina = POR_PAGINA) {
+    if (!total) return $(`#pag-${nome}`).empty();
+    const de = (pagina - 1) * porPagina + 1;
+    const ate = Math.min(pagina * porPagina, total);
+    const numeros = [...new Set([1, pagina - 1, pagina, pagina + 1, paginas])].filter(n => n >= 1 && n <= paginas).sort((a, b) => a - b);
+    const botao = (n, conteudo, rotulo, ativo = false, desativado = false) =>
+      `<li class="page-item ${ativo ? 'active' : ''} ${desativado ? 'disabled' : ''}"><button type="button" class="page-link" data-lista="${nome}" data-ir-pagina="${n}" aria-label="${rotulo}" ${ativo ? 'aria-current="page"' : ''} ${desativado ? 'disabled' : ''}>${conteudo}</button></li>`;
+    let itens = botao(pagina - 1, '<i class="bi bi-chevron-left" aria-hidden="true"></i>', 'Página anterior', false, pagina === 1);
+    numeros.forEach((n, i) => {
+      if (i && n - numeros[i - 1] > 1) itens += '<li class="page-item disabled"><span class="page-link">…</span></li>';
+      itens += botao(n, n, `Página ${n}`, n === pagina);
+    });
+    itens += botao(pagina + 1, '<i class="bi bi-chevron-right" aria-hidden="true"></i>', 'Próxima página', false, pagina === paginas);
+    $(`#pag-${nome}`).html(`
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+        <small class="text-secondary">Mostrando ${de}–${ate} de ${total}</small>
+        ${paginas > 1 ? `<nav aria-label="Páginas"><ul class="pagination pagination-sm mb-0">${itens}</ul></nav>` : ''}
+      </div>`);
+  }
+  $(document).on('click', '[data-ir-pagina]', function () {
+    const nome = $(this).data('lista');
+    paginaDe[nome] = Number($(this).data('irPagina'));
+    redesenhar[nome]();
+    // Leva o topo da lista para a tela, onde o usuário continua a leitura.
+    $(`#pag-${nome}`).closest('section')[0].scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  // Mudou um filtro: volta para a primeira página.
+  const filtrar = nome => () => { paginaDe[nome] = 1; redesenhar[nome](); };
+
+  // ------------------------------------------------------------------ Seleção e ações em lote (compartilhada)
+  // A seleção fica guardada por lista e sobrevive à troca de página e de filtro.
+  const selecionados = { produtos: new Set(), avaliacoes: new Set(), mensagens: new Set() };
+  const caixaSelecao = (nome, id, rotulo) =>
+    `<input class="form-check-input m-0" type="checkbox" data-selecionar="${nome}" value="${id}" ${selecionados[nome].has(id) ? 'checked' : ''} aria-label="Selecionar ${rotulo}">`;
+  // Atualiza a barra de ações e a caixa "selecionar todos da página" (marcada, vazia ou parcial).
+  function atualizarLote(nome) {
+    const qtd = selecionados[nome].size;
+    $(`#lote-${nome}`).prop('hidden', !qtd).find('[data-qtd]').text(`${qtd} ${qtd === 1 ? 'selecionado' : 'selecionados'}`);
+    const $caixas = $(`[data-selecionar="${nome}"]`);
+    const marcadas = $caixas.filter(':checked').length;
+    $(`[data-selecionar-pagina="${nome}"]`).prop({ checked: marcadas > 0 && marcadas === $caixas.length, indeterminate: marcadas > 0 && marcadas < $caixas.length });
+  }
+  // Depois de recarregar, tira da seleção o que não existe mais (excluído em outra aba, por exemplo).
+  function podarSelecao(nome, lista) {
+    const existentes = new Set(lista.map(x => x.id));
+    selecionados[nome].forEach(id => { if (!existentes.has(id)) selecionados[nome].delete(id); });
+  }
+  $(document)
+    .on('change', '[data-selecionar]', function () {
+      const nome = $(this).data('selecionar');
+      selecionados[nome][this.checked ? 'add' : 'delete'](Number(this.value));
+      atualizarLote(nome);
+    })
+    .on('change', '[data-selecionar-pagina]', function () {
+      const nome = $(this).data('selecionarPagina');
+      $(`[data-selecionar="${nome}"]`).prop('checked', this.checked).each(function () { selecionados[nome][this.checked ? 'add' : 'delete'](Number(this.value)); });
+      atualizarLote(nome);
+    })
+    .on('click', '[data-limpar-selecao]', function () {
+      const nome = $(this).data('limparSelecao');
+      selecionados[nome].clear();
+      $(`[data-selecionar="${nome}"]`).prop('checked', false);
+      atualizarLote(nome);
+    })
+    .on('click', '[data-lote]', async function () {
+      const nome = $(this).data('lote');
+      const acao = $(this).data('acao');
+      const ids = [...selecionados[nome]];
+      if (acao === 'excluir') {
+        const avisos = {
+          produtos: 'Produtos que já têm vendas serão apenas desativados (saem da loja, mas ficam no histórico).',
+          avaliacoes: 'As avaliações somem da loja e saem da média dos produtos.',
+          mensagens: 'As mensagens e as respostas serão apagadas do painel e da conta dos clientes.'
+        };
+        if (!(await RS.confirmar({ titulo: `Excluir ${ids.length} ${ids.length === 1 ? 'item' : 'itens'}?`, mensagem: `${avisos[nome]} Não dá para desfazer.`, botao: 'Excluir' }))) return;
+      }
+      const $botoes = $(`#lote-${nome} button`).prop('disabled', true);
+      api('POST', '/api/admin/lote', { recurso: nome, acao, ids })
+        .then(r => {
+          aviso(r.mensagem, 'sucesso');
+          selecionados[nome].clear();
+          carregadores[nome]();
+          if (nome === 'mensagens') api('GET', '/api/admin/resumo').then(atualizarBadges);
+        })
+        .catch(err => aviso(err.erro, 'erro'))
+        .finally(() => $botoes.prop('disabled', false));
+    });
   const statusBadge = s => `<span class="rs-status rs-status-${s}">${NOME_STATUS[s]}</span>`;
 
   function atualizarBadges(r) {
@@ -351,26 +454,38 @@ $(function () {
   // CRUD de produtos (lado do navegador)
   // READ: GET busca a lista na API e a tabela é montada com os dados escapados por esc().
   function carregarProdutos() {
-    $('#tabela-produtos').html('<tr><td colspan="6"><div class="rs-esqueleto" style="height:80px"></div></td></tr>');
+    $('#tabela-produtos').html('<tr><td colspan="7"><div class="rs-esqueleto" style="height:80px"></div></td></tr>');
     return api('GET', '/api/admin/produtos').then(lista => {
       produtos = lista;
+      podarSelecao('produtos', lista);
       $('#lista-bandas-admin').html([...new Set(lista.map(p => p.banda))].map(b => `<option value="${esc(b)}">`).join(''));
       desenharProdutos();
-    }).catch(err => $('#tabela-produtos').html(erroTabela(6)(err)));
+    }).catch(err => $('#tabela-produtos').html(erroTabela(7)(err)));
   }
 
   // Os filtros da tabela administrativa operam sobre a lista carregada para o painel.
-  function desenharProdutos() {
+  // Abre a página da tabela em que o produto aparece e destaca a linha dele.
+  function irParaProduto(id) {
+    const pos = produtosFiltrados().findIndex(p => p.id === id);
+    const pagina = Math.floor(pos / POR_PAGINA) + 1;
+    if (pos >= 0 && pagina !== paginaDe.produtos) { paginaDe.produtos = pagina; desenharProdutos(); }
+    destacarLinha('#tabela-produtos', id);
+  }
+  function produtosFiltrados() {
     const busca = $('#busca-produtos').val().toLowerCase().trim();
     const cat = $('#filtro-cat-admin').val();
     const sit = $('#filtro-situacao').val();
-    const lista = produtos.filter(p =>
+    return produtos.filter(p =>
       (!busca || p.nome.toLowerCase().includes(busca) || p.banda.toLowerCase().includes(busca)) &&
       (!cat || p.categoria.slug === cat) &&
       (!sit || (sit === 'esgotado' && p.estoque === 0) || (sit === 'baixo' && estoqueBaixo(p)) ||
         (sit === 'promocao' && p.precoOriginal) || (sit === 'inativo' && !p.ativo)));
-    $('#tabela-produtos').html(lista.map(p => `
+  }
+  function desenharProdutos() {
+    const lista = produtosFiltrados();
+    $('#tabela-produtos').html(paginar('produtos', lista).map(p => `
       <tr class="${p.ativo ? '' : 'inativo'}" data-linha="${p.id}">
+        <td>${caixaSelecao('produtos', p.id, esc(p.nome))}</td>
         <td><div class="d-flex align-items-center gap-2"><img src="${esc(p.imagem)}" alt="" width="44" height="44" loading="lazy">
           <div><strong class="d-block lh-sm">${esc(p.nome)}</strong><span class="small text-secondary">${esc(p.banda)}${p.ativo ? '' : ' · <em>inativo</em>'}</span></div></div></td>
         <td class="small">${esc(p.categoria.nome)}</td>
@@ -380,10 +495,13 @@ $(function () {
         <td class="text-end text-nowrap">
           <a class="btn btn-sm btn-light" href="produto.html?slug=${encodeURIComponent(p.slug)}" target="_blank" title="Ver na loja" aria-label="Ver ${esc(p.nome)} na loja"><i class="bi bi-eye"></i></a>
           <button class="btn btn-sm btn-light" data-editar="${p.id}" title="Editar" aria-label="Editar ${esc(p.nome)}"><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-sm btn-light" data-duplicar="${p.id}" title="Duplicar" aria-label="Duplicar ${esc(p.nome)}"><i class="bi bi-copy"></i></button>
           <button class="btn btn-sm btn-light text-danger" data-excluir="${p.id}" title="Excluir" aria-label="Excluir ${esc(p.nome)}"><i class="bi bi-trash3"></i></button>
         </td>
-      </tr>`).join('') || '<tr><td colspan="6" class="text-secondary">Nenhum produto encontrado.</td></tr>');
+      </tr>`).join('') || '<tr><td colspan="7" class="text-secondary">Nenhum produto encontrado.</td></tr>');
+    atualizarLote('produtos');
   }
+  redesenhar.produtos = desenharProdutos;
   // Estoque baixo: algum tamanho (no vestuário) ou o produto com 5 unidades ou menos, como no dashboard.
   function estoqueBaixo(p) {
     return p.temTamanhos && p.variacoes.length ? p.variacoes.some(v => v.estoque <= 5) : p.estoque <= 5;
@@ -404,8 +522,8 @@ $(function () {
       </div><small class="text-secondary">Total: ${p.estoque}</small>`;
   }
 
-  $('#busca-produtos').on('input', desenharProdutos);
-  $('#filtro-cat-admin, #filtro-situacao').on('change', desenharProdutos);
+  $('#busca-produtos').on('input', filtrar('produtos'));
+  $('#filtro-cat-admin, #filtro-situacao').on('change', filtrar('produtos'));
 
   // Ajuste rápido de estoque direto na tabela
   $('#tabela-produtos').on('change', '[data-estoque]', function () {
@@ -492,6 +610,23 @@ $(function () {
 
   $('#novo-produto').on('click', () => abrirProduto(null));
   $('#tabela-produtos').on('click', '[data-editar]', function () { abrirProduto(produtos.find(x => x.id === $(this).data('editar'))); });
+  // Duplicar: o servidor cria a cópia inativa e sem estoque; em seguida o formulário dela abre para ajustes.
+  $('#tabela-produtos').on('click', '[data-duplicar]', function () {
+    const $b = $(this).prop('disabled', true);
+    api('POST', `/api/admin/produtos/${$b.data('duplicar')}/duplicar`)
+      .then(r => {
+        aviso(r.mensagem, 'sucesso');
+        // Limpa busca e filtros e abre a página da tabela onde a cópia ficou (inativos vêm no fim).
+        $('#busca-produtos').val(''); $('#filtro-cat-admin, #filtro-situacao').val('');
+        return carregarProdutos().then(() => {
+          irParaProduto(r.id);
+          const copia = produtos.find(x => x.id === r.id);
+          if (copia) abrirProduto(copia);
+        });
+      })
+      .catch(err => aviso(err.erro, 'erro'))
+      .finally(() => $b.prop('disabled', false));
+  });
   $('#p-imagem').on('change input', function () { $('#p-previa').attr('src', this.value || 'img/site/sem-imagem.svg'); });
   $('#p-previa').on('error', function () { if (!this.src.endsWith('sem-imagem.svg')) this.src = 'img/site/sem-imagem.svg'; });
   $('#p-categoria').on('change', function () {
@@ -540,7 +675,9 @@ $(function () {
       const id = r.id || editando;
       // Limpa a busca da tabela para o produto salvo aparecer, e destaca a linha dele.
       $('#busca-produtos').val('');
-      carregarProdutos().then(() => destacarLinha('#tabela-produtos', id));
+      carregarProdutos().then(() => {
+        irParaProduto(id);
+      });
     })
       .catch(err => (Object.keys(err.campos).length ? mostrarErros($f, err.campos) : aviso(err.erro, 'erro')));
   });
@@ -593,9 +730,13 @@ $(function () {
   function carregarCategorias() {
     return api('GET', '/api/admin/categorias').then(lista => {
       listaCategorias = lista;
-      $('#tabela-categorias').html(lista.map(c => `
+      $('#tabela-categorias').html(lista.map((c, i) => `
         <tr data-linha="${c.id}">
-          <td>${Number(c.ordem)}</td>
+          <td class="text-nowrap">
+            <span class="d-inline-block text-secondary" style="width:1.5rem">${i + 1}</span>
+            <button class="btn btn-sm btn-light" data-mover-categoria="${c.id}" data-direcao="-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir ${esc(c.nome)} no menu"><i class="bi bi-arrow-up"></i></button>
+            <button class="btn btn-sm btn-light" data-mover-categoria="${c.id}" data-direcao="1" ${i === lista.length - 1 ? 'disabled' : ''} aria-label="Descer ${esc(c.nome)} no menu"><i class="bi bi-arrow-down"></i></button>
+          </td>
           <td><i class="bi ${esc(c.icone || 'bi-tag')} me-2 text-rs" aria-hidden="true"></i><strong>${esc(c.nome)}</strong></td>
           <td class="small"><a href="produtos.html?categoria=${encodeURIComponent(c.slug)}" target="_blank" rel="noopener">${esc(c.slug)}</a></td>
           <td class="small">${Number(c.produtos)} ${Number(c.produtos) === 1 ? 'produto' : 'produtos'}${Number(c.produtos) !== Number(c.ativos) ? ` <span class="text-secondary">(${Number(c.ativos)} ativos)</span>` : ''}</td>
@@ -606,6 +747,27 @@ $(function () {
         </tr>`).join('') || '<tr><td colspan="5" class="text-secondary">Nenhuma categoria cadastrada.</td></tr>');
     }).catch(err => $('#tabela-categorias').html(erroTabela(5)(err)));
   }
+
+  // Setas da coluna "Ordem": troca a categoria de lugar com a vizinha e grava a lista inteira de uma vez.
+  // A ordem vale para o menu "Produtos", os filtros da loja e as listas do painel.
+  $('#tabela-categorias').on('click', '[data-mover-categoria]', function () {
+    const id = $(this).data('moverCategoria');
+    const ids = listaCategorias.map(c => c.id);
+    const de = ids.indexOf(id);
+    const para = de + Number($(this).data('direcao'));
+    if (de < 0 || para < 0 || para >= ids.length) return;
+    [ids[de], ids[para]] = [ids[para], ids[de]];
+    $('#tabela-categorias [data-mover-categoria]').prop('disabled', true);
+    api('PUT', '/api/admin/categorias/ordem', { ids })
+      .then(() => carregarCategorias())
+      .then(() => {
+        atualizarSelectsCategorias();
+        // Devolve o foco à seta da categoria movida, para quem usa o teclado continuar movendo.
+        const $btn = $(`#tabela-categorias [data-mover-categoria="${id}"][data-direcao="${$(this).data('direcao')}"]`);
+        ($btn.is(':disabled') ? $(`#tabela-categorias [data-mover-categoria="${id}"]:not(:disabled)`) : $btn).first().trigger('focus');
+      })
+      .catch(err => { aviso(err.erro, 'erro'); carregarCategorias(); });
+  });
 
   // Mantém as listas de categorias do painel (cadastro de produto, filtros, cupons e campanhas) em dia.
   function atualizarSelectsCategorias() {
@@ -631,11 +793,9 @@ $(function () {
     limparErros($f);
     $('#titulo-modal-categoria').text(c ? 'Editar categoria' : 'Nova categoria');
     if (c) {
-      $('#cat-nome').val(c.nome); $('#cat-slug').val(c.slug); $('#cat-ordem').val(c.ordem);
+      $('#cat-nome').val(c.nome); $('#cat-slug').val(c.slug);
       $('#cat-icone').val($(`#cat-icone option[value="${c.icone}"]`).length ? c.icone : 'bi-tag');
       $('#cat-imagem').val(c.imagem || '');
-    } else {
-      $('#cat-ordem').val(listaCategorias.length + 1);
     }
     $('#cat-icone').trigger('change');
     slugPrevia();
@@ -661,7 +821,7 @@ $(function () {
     const $f = $(this);
     limparErros($f);
     const d = {
-      nome: $('#cat-nome').val().trim(), slug: $('#cat-slug').val().trim(), ordem: $('#cat-ordem').val(),
+      nome: $('#cat-nome').val().trim(), slug: $('#cat-slug').val().trim(),
       icone: $('#cat-icone').val(), imagem: $('#cat-imagem').val().trim()
     };
     // validação no navegador (o servidor valida de novo)
@@ -1140,9 +1300,17 @@ $(function () {
   // ------------------------------------------------------------------ Pedidos
   function carregarPedidos() {
     $('#tabela-pedidos').html('<tr><td colspan="7"><div class="rs-esqueleto" style="height:80px"></div></td></tr>');
+    // Filtro, busca e página vão para o servidor, que devolve só os pedidos da página.
+    const filtros = { pagina: paginaDe.pedidos || 1 };
     const status = $('#filtro-status').val();
-    api('GET', '/api/admin/pedidos', status ? { status } : undefined).then(lista => {
+    const busca = $('#busca-pedidos').val().trim();
+    if (status) filtros.status = status;
+    if (busca) filtros.busca = busca;
+    api('GET', '/api/admin/pedidos', filtros).then(r => {
+      const lista = r.pedidos;
       pedidos = lista;
+      paginaDe.pedidos = r.pagina;
+      desenharPaginacao('pedidos', r.pagina, r.paginas, r.total);
       $('#tabela-pedidos').html(lista.map(p => `
         <tr>
           <td><strong>${num(p.id)}</strong></td>
@@ -1160,22 +1328,104 @@ $(function () {
     }).catch(err => $('#tabela-pedidos').html(erroTabela(7)(err)));
     api('GET', '/api/admin/resumo').then(atualizarBadges).catch(() => {});
   }
-  $('#filtro-status').on('change', carregarPedidos);
+  redesenhar.pedidos = carregarPedidos;
+  $('#filtro-status').on('change', filtrar('pedidos'));
+  // A busca espera a pessoa parar de digitar (350 ms) para não consultar o servidor a cada letra.
+  let esperaBuscaPedidos;
+  $('#busca-pedidos').on('input', () => { clearTimeout(esperaBuscaPedidos); esperaBuscaPedidos = setTimeout(filtrar('pedidos'), 350); });
 
   $('#tabela-pedidos').on('change', '[data-status]', function () {
-    api('PATCH', `/api/admin/pedidos/${$(this).data('status')}`, { status: this.value })
-      .then(r => { aviso(r.mensagem, 'sucesso'); api('GET', '/api/admin/resumo').then(atualizarBadges); })
+    const id = $(this).data('status');
+    const status = this.value;
+    api('PATCH', `/api/admin/pedidos/${id}`, { status })
+      .then(r => {
+        aviso(r.mensagem, 'sucesso');
+        // Mantém a lista em dia: a janela do pedido decide por ela se ainda dá para editar ou cancelar.
+        const p = pedidos.find(x => x.id === id);
+        if (p) p.status = status;
+        api('GET', '/api/admin/resumo').then(atualizarBadges);
+      })
       .catch(err => aviso(err.erro, 'erro'));
   });
 
   const modalPedido = new bootstrap.Modal('#modal-pedido');
+  // Mesma regra do servidor: entrega e cancelamento só mudam antes do envio.
+  const PEDIDO_ALTERAVEL = ['recebido', 'em_separacao'];
+  const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR',
+    'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
+  let pedidoAberto = null;
   $('#tabela-pedidos').on('click', '[data-ver-pedido]', function () {
-    const p = pedidos.find(x => x.id === $(this).data('verPedido'));
+    mostrarPedido(pedidos.find(x => x.id === $(this).data('verPedido')));
+    modalPedido.show();
+  });
+
+  // Formulário de correção do endereço, aberto no lugar do quadro "Entrega".
+  function formEntrega(p) {
+    const campo = (col, id, rotulo, nome, valor, extra = '') =>
+      `<div class="${col}"><label class="form-label small mb-1" for="${id}">${rotulo}</label><input class="form-control form-control-sm" id="${id}" name="${nome}" value="${esc(valor || '')}" ${extra}><div class="invalid-feedback"></div></div>`;
+    return `
+      <form id="form-entrega" class="bg-rs-cinza rounded-4 p-3 h-100" novalidate>
+        <strong class="d-block mb-2">Corrigir entrega</strong>
+        <div class="row g-2">
+          ${campo('col-5', 'e-cep', 'CEP', 'cep', p.cep, 'data-mascara="cep" inputmode="numeric"')}
+          ${campo('col-7', 'e-telefone', 'Telefone', 'telefone', p.telefone, 'type="tel" data-mascara="telefone"')}
+          ${campo('col-9', 'e-endereco', 'Endereço', 'endereco', p.endereco)}
+          ${campo('col-3', 'e-numero', 'Nº', 'numero', p.numero)}
+          ${campo('col-12', 'e-complemento', 'Complemento', 'complemento', p.complemento)}
+          ${campo('col-12', 'e-bairro', 'Bairro', 'bairro', p.bairro)}
+          ${campo('col-8', 'e-cidade', 'Cidade', 'cidade', p.cidade)}
+          <div class="col-4"><label class="form-label small mb-1" for="e-uf">UF</label><select class="form-select form-select-sm" id="e-uf" name="uf">${UFS.map(uf => `<option ${uf === p.uf ? 'selected' : ''}>${uf}</option>`).join('')}</select><div class="invalid-feedback"></div></div>
+        </div>
+        <p class="small text-secondary mt-2 mb-2">O frete já cobrado não muda.</p>
+        <div class="d-flex gap-2"><button class="btn btn-sm btn-rs" type="submit">Salvar</button><button class="btn btn-sm btn-rs-sec" type="button" data-fechar-entrega>Cancelar</button></div>
+      </form>`;
+  }
+  function quadroEntrega(p) {
+    return `<div class="bg-rs-cinza rounded-4 p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start gap-2"><strong class="d-block mb-1">Entrega</strong>
+        ${PEDIDO_ALTERAVEL.includes(p.status) ? '<button class="btn btn-sm btn-link p-0" type="button" data-editar-entrega><i class="bi bi-pencil me-1" aria-hidden="true"></i>Editar</button>' : ''}</div>
+      ${esc(p.endereco)}, ${esc(p.numero)}${p.complemento ? ' – ' + esc(p.complemento) : ''}<br>${esc(p.bairro)} – ${esc(p.cidade)}/${esc(p.uf)}<br>CEP ${esc(p.cep)}</div>`;
+  }
+  $('#corpo-modal-pedido')
+    .on('click', '[data-editar-entrega]', () => { $('#area-entrega').html(formEntrega(pedidoAberto)); $('#e-endereco').trigger('focus'); })
+    .on('click', '[data-fechar-entrega]', () => $('#area-entrega').html(quadroEntrega(pedidoAberto)))
+    .on('submit', '#form-entrega', function (e) {
+      e.preventDefault();
+      const $f = $(this);
+      limparErros($f);
+      const d = Object.fromEntries($f.serializeArray().map(c => [c.name, c.value.trim()]));
+      const $btn = $f.find('[type=submit]').prop('disabled', true);
+      api('PUT', `/api/admin/pedidos/${pedidoAberto.id}/entrega`, d)
+        .then(r => {
+          aviso(r.mensagem, 'sucesso');
+          Object.assign(pedidoAberto, d, { uf: d.uf.toUpperCase(), complemento: d.complemento || null });
+          $('#area-entrega').html(quadroEntrega(pedidoAberto));
+          carregarPedidos();
+        })
+        .catch(err => (err.campos && Object.keys(err.campos).length ? mostrarErros($f, err.campos) : aviso(err.erro, 'erro')))
+        .finally(() => $btn.prop('disabled', false));
+    })
+    .on('click', '[data-cancelar-pedido]', async () => {
+      const p = pedidoAberto;
+      const pago = p.situacao_pagamento === 'aprovado';
+      const ok = await RS.confirmar({
+        titulo: `Cancelar o pedido ${num(p.id)}?`,
+        mensagem: `Os itens voltam ao estoque, o cupom é liberado e o cashback do pedido é desfeito.${pago ? ` O valor pago (${moeda(p.total)}) será estornado ao cliente.` : ''} Não dá para desfazer.`,
+        botao: 'Cancelar pedido'
+      });
+      if (!ok) return;
+      api('POST', `/api/admin/pedidos/${p.id}/cancelar`)
+        .then(r => { aviso(r.mensagem, 'sucesso'); modalPedido.hide(); carregarPedidos(); })
+        .catch(err => aviso(err.erro, 'erro'));
+    });
+
+  function mostrarPedido(p) {
+    pedidoAberto = p;
     $('#titulo-modal-pedido').text(`Pedido ${num(p.id)}`);
     $('#corpo-modal-pedido').html(`
       <div class="row g-3 mb-3 small">
         <div class="col-md-6"><div class="bg-rs-cinza rounded-4 p-3 h-100"><strong class="d-block mb-1">Cliente</strong>${esc(p.nome_cliente)}<br>${esc(p.email)}<br>${esc(p.telefone)}</div></div>
-        <div class="col-md-6"><div class="bg-rs-cinza rounded-4 p-3 h-100"><strong class="d-block mb-1">Entrega</strong>${esc(p.endereco)}, ${esc(p.numero)}${p.complemento ? ' – ' + esc(p.complemento) : ''}<br>${esc(p.bairro)} – ${esc(p.cidade)}/${esc(p.uf)}<br>CEP ${esc(p.cep)}</div></div>
+        <div class="col-md-6" id="area-entrega">${quadroEntrega(p)}</div>
       </div>
       <table class="table rs-tabela">
         <thead><tr><th scope="col">Produto</th><th scope="col">Tam.</th><th scope="col">Qtd.</th><th scope="col" class="text-end">Preço</th><th scope="col" class="text-end">Total</th></tr></thead>
@@ -1194,25 +1444,96 @@ $(function () {
       ${RS.linhaDoTempoPedido(p)}
       <p class="small text-secondary mb-0">Pagamento: ${PAGAMENTOS[p.forma_pagamento]}${p.cartao_final ? ` (${esc(p.cartao_bandeira || '')} final ${esc(p.cartao_final)}, ${p.parcelas}x)` : ''}
         · ${SITUACOES[p.situacao_pagamento] || ''}${p.pagamento_expira_em && p.situacao_pagamento === 'pendente' ? ` até ${dataHora(p.pagamento_expira_em)}` : ''}
-        · Realizado em ${dataHora(p.criado_em)} · Status: ${NOME_STATUS[p.status]}${p.cpf ? ` · CPF ${esc(p.cpf)}` : ''}</p>`);
-    modalPedido.show();
-  });
+        · Realizado em ${dataHora(p.criado_em)} · Status: ${NOME_STATUS[p.status]}${p.cpf ? ` · CPF ${esc(p.cpf)}` : ''}</p>
+      ${PEDIDO_ALTERAVEL.includes(p.status) ? `
+      <div class="border-top mt-3 pt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <small class="text-secondary">O pedido ainda não foi enviado: dá para cancelar.</small>
+        <button class="btn btn-sm btn-outline-danger" type="button" data-cancelar-pedido><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancelar pedido</button>
+      </div>` : ''}`);
+  }
 
   // ------------------------------------------------------------------ Usuários
-  function carregarUsuarios() {
-    api('GET', '/api/admin/usuarios').then(lista => {
-      $('#tabela-usuarios').html(lista.map(u => `
-        <tr>
-          <td><div class="d-flex align-items-center gap-2"><span class="rs-avatar ${u.perfil === 'admin' ? 'bg-dark' : ''}">${esc(u.nome[0])}</span><div><strong>${esc(u.nome)}</strong>${u.perfil === 'admin' ? ' <span class="badge text-bg-dark">admin</span>' : ''}</div></div></td>
-          <td class="small">${esc(u.email)}</td>
-          <td class="small">${data(u.criado_em)}</td>
-          <td>${u.pedidos}</td>
-          <td class="text-nowrap">${moeda(u.totalGasto)}</td>
-          <td>${u.bloqueado ? '<span class="badge text-bg-danger">Bloqueado</span>' : '<span class="badge text-bg-success">Ativo</span>'}</td>
-          <td class="text-end">${u.perfil === 'admin' ? '' : `<button class="btn btn-sm ${u.bloqueado ? 'btn-outline-success' : 'btn-outline-danger'}" data-bloquear="${u.id}" data-valor="${u.bloqueado ? 0 : 1}">${u.bloqueado ? '<i class="bi bi-unlock me-1"></i>Desbloquear' : '<i class="bi bi-lock me-1"></i>Bloquear'}</button>`}</td>
-        </tr>`).join(''));
-    }).catch(err => $('#tabela-usuarios').html(erroTabela(7)(err)));
+  let usuarios = [];
+  let usuarioEditando = null;
+  let meuId = null;
+  RS.sessao().then(u => { meuId = u && u.id; });
+  const modalUsuario = new bootstrap.Modal('#modal-usuario');
+
+  // Mesmo formulário para criar e editar: na edição, a senha em branco mantém a atual.
+  function abrirUsuario(u) {
+    usuarioEditando = u ? u.id : null;
+    const $f = $('#form-usuario');
+    $f[0].reset();
+    limparErros($f);
+    $('#titulo-modal-usuario').text(u ? `Editar ${u.nome.split(' ')[0]}` : 'Novo usuário');
+    $('#u-senha-rotulo').text(u ? 'Nova senha' : 'Senha *');
+    $('#u-senha-ajuda').text(u ? 'Deixe em branco para manter a senha atual.' : 'Pelo menos 6 caracteres. Passe a senha ao usuário, que pode trocá-la em "Minha conta".');
+    if (u) {
+      $('#u-nome').val(u.nome); $('#u-email').val(u.email); $('#u-telefone').val(u.telefone || '');
+      $('#u-cpf').val(u.cpf || ''); $('#u-perfil').val(u.perfil);
+    }
+    // O próprio administrador não pode se rebaixar a cliente (perderia o acesso ao painel).
+    $('#u-perfil').prop('disabled', !!u && u.id === meuId);
+    modalUsuario.show();
   }
+  $('#novo-usuario').on('click', () => abrirUsuario(null));
+  $('#modal-usuario').on('shown.bs.modal', () => $('#u-nome').trigger('focus'));
+
+  $('#form-usuario').on('submit', function (e) {
+    e.preventDefault();
+    const $f = $(this);
+    limparErros($f);
+    const d = {
+      nome: $('#u-nome').val().trim(), email: $('#u-email').val().trim().toLowerCase(), telefone: $('#u-telefone').val().trim(),
+      cpf: $('#u-cpf').val().trim(), perfil: $('#u-perfil').val(), senha: $('#u-senha').val()
+    };
+    // validação no navegador (o servidor valida de novo)
+    const erros = {};
+    if (d.nome.length < 3) erros.nome = 'Informe o nome completo.';
+    if (!RS.regex.email.test(d.email)) erros.email = 'Informe um e-mail válido.';
+    if (d.telefone && !RS.regex.telefone.test(d.telefone)) erros.telefone = 'Informe um telefone com DDD.';
+    if (d.cpf && !RS.cpfValido(d.cpf)) erros.cpf = 'Informe um CPF válido.';
+    if ((!usuarioEditando || d.senha) && d.senha.length < 6) erros.senha = 'A senha deve ter pelo menos 6 caracteres.';
+    if (Object.keys(erros).length) return mostrarErros($f, erros);
+    const $btn = $f.find('[type=submit]').prop('disabled', true);
+    const req = usuarioEditando ? api('PUT', `/api/admin/usuarios/${usuarioEditando}`, d) : api('POST', '/api/admin/usuarios', d);
+    req.then(r => { aviso(r.mensagem, 'sucesso'); modalUsuario.hide(); carregarUsuarios(); })
+      .catch(err => (err.campos && Object.keys(err.campos).length ? mostrarErros($f, err.campos) : aviso(err.erro, 'erro')))
+      .finally(() => $btn.prop('disabled', false));
+  });
+
+  function carregarUsuarios() {
+    api('GET', '/api/admin/usuarios').then(lista => { usuarios = lista; desenharUsuarios(); })
+      .catch(err => $('#tabela-usuarios').html(erroTabela(7)(err)));
+  }
+  // Busca por nome ou e-mail, filtro de perfil e de situação, sobre a lista já carregada.
+  function desenharUsuarios() {
+    const busca = $('#busca-usuarios').val().trim().toLowerCase();
+    const perfil = $('#filtro-perfil').val();
+    const sit = $('#filtro-situacao-usuario').val();
+    const lista = usuarios.filter(u =>
+      (!busca || u.nome.toLowerCase().includes(busca) || u.email.includes(busca)) &&
+      (!perfil || u.perfil === perfil) &&
+      (!sit || (sit === 'ativo' && !u.bloqueado) || (sit === 'bloqueado' && u.bloqueado) ||
+        (sit === 'compraram' && u.pedidos > 0) || (sit === 'nunca' && !u.pedidos)));
+    $('#tabela-usuarios').html(paginar('usuarios', lista).map(u => `
+      <tr>
+        <td><div class="d-flex align-items-center gap-2"><span class="rs-avatar ${u.perfil === 'admin' ? 'bg-dark' : ''}">${esc(u.nome[0])}</span><div><strong>${esc(u.nome)}</strong>${u.perfil === 'admin' ? ' <span class="badge text-bg-dark">admin</span>' : ''}</div></div></td>
+        <td class="small">${esc(u.email)}</td>
+        <td class="small">${data(u.criado_em)}</td>
+        <td>${u.pedidos}</td>
+        <td class="text-nowrap">${moeda(u.totalGasto)}</td>
+        <td>${u.bloqueado ? '<span class="badge text-bg-danger">Bloqueado</span>' : '<span class="badge text-bg-success">Ativo</span>'}</td>
+        <td class="text-end text-nowrap"><button class="btn btn-sm btn-light me-1" data-editar-usuario="${u.id}" title="Editar" aria-label="Editar ${esc(u.nome)}"><i class="bi bi-pencil"></i></button>${u.perfil === 'admin' ? '' : `<button class="btn btn-sm ${u.bloqueado ? 'btn-outline-success' : 'btn-outline-danger'}" data-bloquear="${u.id}" data-valor="${u.bloqueado ? 0 : 1}">${u.bloqueado ? '<i class="bi bi-unlock me-1"></i>Desbloquear' : '<i class="bi bi-lock me-1"></i>Bloquear'}</button>
+          <button class="btn btn-sm btn-light text-danger ms-1" data-excluir-usuario="${u.id}" data-nome="${esc(u.nome)}" data-pedidos="${u.pedidos}" aria-label="Excluir a conta de ${esc(u.nome)}"><i class="bi bi-trash3"></i></button>`}</td>
+      </tr>`).join('') || '<tr><td colspan="7" class="text-secondary">Nenhum usuário encontrado.</td></tr>');
+  }
+  redesenhar.usuarios = desenharUsuarios;
+  $('#busca-usuarios').on('input', filtrar('usuarios'));
+  $('#filtro-perfil, #filtro-situacao-usuario').on('change', filtrar('usuarios'));
+  $('#tabela-usuarios').on('click', '[data-editar-usuario]', function () {
+    abrirUsuario(usuarios.find(u => u.id === $(this).data('editarUsuario')));
+  });
   $('#tabela-usuarios').on('click', '[data-bloquear]', async function () {
     const bloquear = $(this).data('valor') === 1;
     if (bloquear && !(await RS.confirmar({ titulo: 'Bloquear conta?', mensagem: 'O cliente sai da conta na hora e não conseguirá entrar nem fazer pedidos até ser desbloqueado.', botao: 'Bloquear' }))) return;
@@ -1220,48 +1541,219 @@ $(function () {
       .then(r => { aviso(r.mensagem, 'sucesso'); carregarUsuarios(); })
       .catch(err => aviso(err.erro, 'erro'));
   });
+  // Quem já comprou não é apagado: o servidor bloqueia a conta para manter os pedidos (a janela avisa antes).
+  $('#tabela-usuarios').on('click', '[data-excluir-usuario]', async function () {
+    const $b = $(this);
+    const comPedidos = Number($b.data('pedidos')) > 0;
+    const ok = await RS.confirmar(comPedidos
+      ? { titulo: 'Excluir conta?', mensagem: `${$b.data('nome')} já fez pedidos, então a conta não pode ser apagada: ela será bloqueada, e o histórico de vendas fica guardado.`, botao: 'Bloquear' }
+      : { titulo: 'Excluir conta?', mensagem: `A conta de ${$b.data('nome')} será apagada, com endereços, carrinho, favoritos e avaliações. Não dá para desfazer.`, botao: 'Excluir' });
+    if (!ok) return;
+    api('DELETE', `/api/admin/usuarios/${$b.data('excluirUsuario')}`)
+      .then(r => { aviso(r.mensagem, 'sucesso'); carregarUsuarios(); })
+      .catch(err => aviso(err.erro, 'erro'));
+  });
 
   // ------------------------------------------------------------------ Avaliações
+  let avaliacoesAdmin = [];
   function carregarAvaliacoes() {
     api('GET', '/api/admin/avaliacoes').then(lista => {
-      $('#tabela-avaliacoes').html(lista.map(a => `
-        <tr class="${a.visivel ? '' : 'inativo'}">
-          <td><a href="produto.html?slug=${encodeURIComponent(a.slug)}" target="_blank">${esc(a.produto)}</a></td>
-          <td class="small">${esc(a.cliente)}</td>
-          <td class="text-nowrap">${estrelas(a.nota)}</td>
-          <td class="small" style="max-width:360px">${esc(a.comentario)}</td>
-          <td class="small">${data(a.criado_em)}</td>
-          <td class="text-end"><div class="form-check form-switch d-inline-block"><input class="form-check-input" type="checkbox" role="switch" data-visivel="${a.id}" ${a.visivel ? 'checked' : ''} aria-label="Avaliação visível na loja"></div></td>
-        </tr>`).join('') || '<tr><td colspan="6" class="text-secondary">Nenhuma avaliação ainda.</td></tr>');
-    }).catch(err => $('#tabela-avaliacoes').html(erroTabela(6)(err)));
+      avaliacoesAdmin = lista;
+      podarSelecao('avaliacoes', lista);
+      desenharAvaliacoesAdmin();
+    }).catch(err => $('#tabela-avaliacoes').html(erroTabela(7)(err)));
   }
+  // Busca no produto, no cliente ou no comentário; filtros de nota e de visibilidade.
+  function desenharAvaliacoesAdmin() {
+    const busca = $('#busca-avaliacoes').val().trim().toLowerCase();
+    const nota = Number($('#filtro-nota').val());
+    const vis = $('#filtro-visivel').val();
+    const lista = avaliacoesAdmin.filter(a =>
+      (!busca || [a.produto, a.cliente, a.comentario].some(t => (t || '').toLowerCase().includes(busca))) &&
+      (!nota || a.nota === nota) &&
+      (!vis || (vis === 'visivel' ? a.visivel : !a.visivel)));
+    $('#tabela-avaliacoes').html(paginar('avaliacoes', lista).map(a => `
+      <tr class="${a.visivel ? '' : 'inativo'}">
+        <td>${caixaSelecao('avaliacoes', a.id, `avaliação de ${esc(a.cliente)}`)}</td>
+        <td><a href="produto.html?slug=${encodeURIComponent(a.slug)}" target="_blank">${esc(a.produto)}</a></td>
+        <td class="small">${esc(a.cliente)}</td>
+        <td class="text-nowrap">${estrelas(a.nota)}</td>
+        <td class="small" style="max-width:360px">${esc(a.comentario)}</td>
+        <td class="small">${data(a.criado_em)}</td>
+        <td class="text-end text-nowrap"><div class="form-check form-switch d-inline-block align-middle"><input class="form-check-input" type="checkbox" role="switch" data-visivel="${a.id}" ${a.visivel ? 'checked' : ''} aria-label="Avaliação visível na loja"></div>
+          <button class="btn btn-sm btn-light text-danger ms-1" data-excluir-avaliacao="${a.id}" aria-label="Excluir avaliação"><i class="bi bi-trash3"></i></button></td>
+      </tr>`).join('') || `<tr><td colspan="7" class="text-secondary">${avaliacoesAdmin.length ? 'Nenhuma avaliação encontrada.' : 'Nenhuma avaliação ainda.'}</td></tr>`);
+    atualizarLote('avaliacoes');
+  }
+  redesenhar.avaliacoes = desenharAvaliacoesAdmin;
+  $('#busca-avaliacoes').on('input', filtrar('avaliacoes'));
+  $('#filtro-nota, #filtro-visivel').on('change', filtrar('avaliacoes'));
   $('#tabela-avaliacoes').on('change', '[data-visivel]', function () {
     api('PATCH', `/api/admin/avaliacoes/${$(this).data('visivel')}`, { visivel: this.checked })
       .then(r => { aviso(r.mensagem, 'sucesso'); carregarAvaliacoes(); })
       .catch(err => aviso(err.erro, 'erro'));
   });
+  $('#tabela-avaliacoes').on('click', '[data-excluir-avaliacao]', async function () {
+    if (!(await RS.confirmar({ titulo: 'Excluir avaliação?', mensagem: 'A avaliação some da loja e sai da média do produto. Para só escondê-la, use a chave "Visível".', botao: 'Excluir' }))) return;
+    api('DELETE', `/api/admin/avaliacoes/${$(this).data('excluirAvaliacao')}`)
+      .then(r => { aviso(r.mensagem, 'sucesso'); carregarAvaliacoes(); })
+      .catch(err => aviso(err.erro, 'erro'));
+  });
+
+  // ------------------------------------------------------------------ Histórico de alterações
+  // O servidor filtra e pagina (30 por página); a lista de tipos vem na própria resposta.
+  const CORES_ACAO = { criou: 'success', excluiu: 'danger', cancelou: 'danger', editou: 'primary', duplicou: 'info' };
+  function carregarHistorico() {
+    const filtros = { pagina: paginaDe.historico || 1 };
+    const recurso = $('#filtro-recurso').val();
+    const busca = $('#busca-historico').val().trim();
+    if (recurso) filtros.recurso = recurso;
+    if (busca) filtros.busca = busca;
+    api('GET', '/api/admin/registros', filtros).then(r => {
+      paginaDe.historico = r.pagina;
+      // Preenche o filtro de tipos uma vez, com os nomes que o servidor usa.
+      if ($('#filtro-recurso option').length === 1) {
+        $('#filtro-recurso').append(Object.entries(r.recursos).map(([v, x]) => `<option value="${esc(v)}">${esc(x.nome)}</option>`).join(''));
+      }
+      const nomeRecurso = v => (r.recursos[v] ? r.recursos[v].nome : v);
+      $('#tabela-historico').html(r.registros.map(g => `
+        <tr>
+          <td class="small text-nowrap">${dataHora(g.criado_em)}</td>
+          <td class="small">${esc(g.usuario_nome)}</td>
+          <td><span class="badge text-bg-${CORES_ACAO[g.acao] || 'secondary'}">${esc(g.acao)}</span></td>
+          <td class="small"><span class="text-secondary">${esc(nomeRecurso(g.recurso))}</span>${g.item ? `<br><strong>${esc(g.item)}</strong>` : ''}</td>
+          <td class="small text-secondary" style="max-width:360px">${esc(g.detalhe || '')}</td>
+        </tr>`).join('') || `<tr><td colspan="5" class="text-secondary">${busca || recurso ? 'Nenhum registro encontrado.' : 'Nenhuma alteração registrada ainda.'}</td></tr>`);
+      desenharPaginacao('historico', r.pagina, r.paginas, r.total, r.porPagina);
+    }).catch(err => $('#tabela-historico').html(erroTabela(5)(err)));
+  }
+  redesenhar.historico = carregarHistorico;
+  $('#filtro-recurso').on('change', filtrar('historico'));
+  let esperaBuscaHistorico;
+  $('#busca-historico').on('input', () => { clearTimeout(esperaBuscaHistorico); esperaBuscaHistorico = setTimeout(filtrar('historico'), 350); });
+
+  // ------------------------------------------------------------------ Newsletter
+  let inscritos = [];
+  function carregarNewsletter() {
+    api('GET', '/api/admin/newsletter').then(lista => { inscritos = lista; desenharNewsletter(); })
+      .catch(err => $('#tabela-newsletter').html(erroTabela(5)(err)));
+  }
+  // A busca filtra a lista já carregada (sem nova consulta ao servidor).
+  function desenharNewsletter() {
+    const termo = $('#busca-newsletter').val().trim().toLowerCase();
+    const lista = termo ? inscritos.filter(n => n.email.includes(termo) || (n.nome || '').toLowerCase().includes(termo)) : inscritos;
+    $('#total-newsletter').text(`${inscritos.length} ${inscritos.length === 1 ? 'inscrito' : 'inscritos'}`);
+    $('#tabela-newsletter').html(paginar('newsletter', lista).map(n => `
+      <tr>
+        <td class="small"><a href="mailto:${esc(n.email)}">${esc(n.email)}</a></td>
+        <td class="small">${n.nome ? esc(n.nome) : '<span class="text-secondary">Sem conta</span>'}</td>
+        <td class="small">${dataHora(n.criado_em)}</td>
+        <td>${Number(n.cuponsUsados) ? `<span class="badge text-bg-success">Usado ${n.cuponsUsados}x</span>` : '<span class="badge text-bg-light border">Não usado</span>'}</td>
+        <td class="text-end"><button class="btn btn-sm btn-light text-danger" data-excluir-inscrito="${esc(n.email)}" aria-label="Remover ${esc(n.email)} da newsletter"><i class="bi bi-trash3"></i></button></td>
+      </tr>`).join('') || `<tr><td colspan="5" class="text-secondary">${termo ? 'Nenhum e-mail encontrado.' : 'Nenhum inscrito ainda.'}</td></tr>`);
+  }
+  redesenhar.newsletter = desenharNewsletter;
+  $('#busca-newsletter').on('input', filtrar('newsletter'));
+  $('#tabela-newsletter').on('click', '[data-excluir-inscrito]', async function () {
+    const email = String($(this).data('excluirInscrito'));
+    if (!(await RS.confirmar({ titulo: 'Remover da newsletter?', mensagem: `${email} deixa de receber as novidades. A pessoa pode se inscrever de novo pelo rodapé.`, botao: 'Remover' }))) return;
+    api('DELETE', `/api/admin/newsletter/${encodeURIComponent(email)}`)
+      .then(r => { aviso(r.mensagem, 'sucesso'); carregarNewsletter(); })
+      .catch(err => aviso(err.erro, 'erro'));
+  });
 
   // ------------------------------------------------------------------ Mensagens
+  let mensagens = [];
+  const modalResposta = new bootstrap.Modal('#modal-resposta');
+  let respondendo = null;
   function carregarMensagens() {
     api('GET', '/api/admin/mensagens').then(lista => {
+      mensagens = lista;
+      podarSelecao('mensagens', lista);
       $('#badge-mensagens').text(lista.filter(m => !m.lida).length).prop('hidden', !lista.some(m => !m.lida));
-      $('#lista-mensagens').html(lista.map(m => `
+      desenharMensagens();
+    }).catch(err => aviso(err.erro, 'erro'));
+  }
+  // Busca no nome, e-mail, mensagem ou resposta; filtros de situação e de assunto.
+  function desenharMensagens() {
+    const busca = $('#busca-mensagens').val().trim().toLowerCase();
+    const sit = $('#filtro-mensagens').val();
+    const assunto = $('#filtro-assunto').val();
+    const lista = mensagens.filter(m =>
+      (!busca || [m.nome, m.email, m.mensagem, m.resposta].some(t => (t || '').toLowerCase().includes(busca))) &&
+      (!assunto || m.assunto === assunto) &&
+      (!sit || (sit === 'nao_lida' && !m.lida) || (sit === 'sem_resposta' && !m.resposta) || (sit === 'respondida' && m.resposta)));
+    const pagina = paginar('mensagens', lista);
+    // Caixa "selecionar todas da página" (as mensagens são cartões, não linhas de tabela).
+    $('#selecionar-pagina-mensagens').prop('hidden', !pagina.length);
+    $('#lista-mensagens').html(pagina.map(m => `
         <article class="rs-cartao rs-mensagem ${m.lida ? '' : 'nao-lida'}">
           <div class="d-flex justify-content-between flex-wrap gap-2 mb-2">
-            <div><strong>${esc(m.nome)}</strong> <a href="mailto:${esc(m.email)}" class="small">${esc(m.email)}</a><br>
-              <span class="badge text-bg-light border">${ASSUNTOS[m.assunto] || esc(m.assunto)}</span> ${m.lida ? '' : '<span class="badge text-bg-danger">Nova</span>'}</div>
+            <div class="d-flex gap-2 align-items-start">
+              <span class="pt-1">${caixaSelecao('mensagens', m.id, `mensagem de ${esc(m.nome)}`)}</span>
+              <div><strong>${esc(m.nome)}</strong> <a href="mailto:${esc(m.email)}" class="small">${esc(m.email)}</a><br>
+                <span class="badge text-bg-light border">${ASSUNTOS[m.assunto] || esc(m.assunto)}</span> ${m.lida ? '' : '<span class="badge text-bg-danger">Nova</span>'}
+                ${m.resposta ? '<span class="badge text-bg-success"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Respondida</span>' : ''}</div>
+            </div>
             <small class="text-secondary">${dataHora(m.criado_em)}</small>
           </div>
           <p class="mb-3" style="white-space:pre-line">${esc(m.mensagem)}</p>
+          ${m.resposta ? `
+          <div class="rs-resposta mb-3">
+            <small class="d-block text-secondary mb-1"><i class="bi bi-reply me-1" aria-hidden="true"></i>Resposta da loja · ${dataHora(m.respondida_em)}</small>
+            <p class="mb-0" style="white-space:pre-line">${esc(m.resposta)}</p>
+          </div>` : ''}
           <div class="d-flex flex-wrap gap-2">
-            <a class="btn btn-sm btn-rs-sec" href="mailto:${esc(m.email)}?subject=${encodeURIComponent('Re: contato Riff Store')}"><i class="bi bi-reply me-1"></i>Responder</a>
+            <button class="btn btn-sm btn-rs-sec" data-responder="${m.id}"><i class="bi ${m.resposta ? 'bi-pencil' : 'bi-reply'} me-1"></i>${m.resposta ? 'Editar resposta' : 'Responder'}</button>
             <button class="btn btn-sm btn-light" data-lida="${m.id}" data-valor="${m.lida ? 0 : 1}"><i class="bi ${m.lida ? 'bi-envelope' : 'bi-envelope-open'} me-1"></i>Marcar como ${m.lida ? 'não lida' : 'lida'}</button>
             <button class="btn btn-sm btn-light text-danger ms-auto" data-excluir-msg="${m.id}" aria-label="Excluir mensagem"><i class="bi bi-trash3"></i></button>
           </div>
-        </article>`).join('') || '<div class="rs-vazio rs-cartao"><i class="bi bi-inbox"></i><p class="text-secondary mt-2 mb-0">Nenhuma mensagem.</p></div>');
-    }).catch(err => aviso(err.erro, 'erro'));
+        </article>`).join('') || `<div class="rs-vazio rs-cartao"><i class="bi bi-inbox"></i><p class="text-secondary mt-2 mb-0">${mensagens.length ? 'Nenhuma mensagem encontrada.' : 'Nenhuma mensagem.'}</p></div>`);
+    atualizarLote('mensagens');
   }
+  redesenhar.mensagens = desenharMensagens;
+  $('#busca-mensagens').on('input', filtrar('mensagens'));
+  $('#filtro-mensagens, #filtro-assunto').on('change', filtrar('mensagens'));
+  // Atualiza o link "Enviar também pelo seu e-mail" com o texto digitado até agora.
+  function linkEmailResposta() {
+    if (!respondendo) return;
+    const corpo = `${$('#r-resposta').val()}\n\n> ${respondendo.mensagem.replace(/\n/g, '\n> ')}`;
+    $('#resposta-email').attr('href', `mailto:${respondendo.email}?subject=${encodeURIComponent('Re: contato Riff Store')}&body=${encodeURIComponent(corpo)}`);
+  }
+  $('#r-resposta').on('input', linkEmailResposta);
+  $('#modal-resposta').on('shown.bs.modal', () => $('#r-resposta').trigger('focus'));
+
+  $('#form-resposta').on('submit', function (e) {
+    e.preventDefault();
+    const $f = $(this);
+    limparErros($f);
+    const resposta = $('#r-resposta').val().trim();
+    if (resposta.length < 5) return mostrarErros($f, { resposta: 'Escreva a resposta (pelo menos 5 caracteres).' });
+    const $btn = $f.find('[type=submit]').prop('disabled', true);
+    api('POST', `/api/admin/mensagens/${respondendo.id}/resposta`, { resposta })
+      .then(r => {
+        aviso(r.mensagem, 'sucesso');
+        modalResposta.hide();
+        carregarMensagens();
+        api('GET', '/api/admin/resumo').then(atualizarBadges);
+      })
+      .catch(err => (err.campos && Object.keys(err.campos).length ? mostrarErros($f, err.campos) : aviso(err.erro, 'erro')))
+      .finally(() => $btn.prop('disabled', false));
+  });
+
   $('#lista-mensagens')
+    .on('click', '[data-responder]', function () {
+      respondendo = mensagens.find(m => m.id === $(this).data('responder'));
+      if (!respondendo) return;
+      limparErros($('#form-resposta'));
+      $('#titulo-modal-resposta').text(`Responder ${respondendo.nome.split(' ')[0]}`);
+      $('#resposta-original').html(`
+        <small class="d-block text-secondary mb-1">${esc(respondendo.nome)} &lt;${esc(respondendo.email)}&gt; · ${ASSUNTOS[respondendo.assunto] || esc(respondendo.assunto)} · ${dataHora(respondendo.criado_em)}</small>
+        <p class="mb-0" style="white-space:pre-line">${esc(respondendo.mensagem)}</p>`);
+      $('#r-resposta').val(respondendo.resposta || '');
+      linkEmailResposta();
+      modalResposta.show();
+    })
     .on('click', '[data-lida]', function () {
       api('PATCH', `/api/admin/mensagens/${$(this).data('lida')}`, { lida: $(this).data('valor') === 1 }).then(carregarMensagens);
     })

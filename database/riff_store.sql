@@ -30,6 +30,7 @@ CREATE DATABASE IF NOT EXISTS riff_store
 
 USE riff_store;
 
+DROP TABLE IF EXISTS registros;
 DROP TABLE IF EXISTS banners;
 DROP TABLE IF EXISTS cashback_movimentos;
 DROP TABLE IF EXISTS kit_itens;
@@ -433,7 +434,26 @@ CREATE TABLE mensagens (
   assunto    VARCHAR(40)  NOT NULL,
   mensagem   TEXT NOT NULL,
   lida       TINYINT(1) NOT NULL DEFAULT 0,
+  resposta   TEXT NULL,          -- resposta da loja, escrita no painel e exibida em "Minha conta"
+  respondida_em DATETIME NULL,
   criado_em  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Histórico de alterações feitas no painel (src/utils/registro.js) ---
+-- Sem chave estrangeira para usuarios: o registro continua mesmo se a conta for excluída,
+-- e o nome de quem fez a alteração fica guardado em usuario_nome.
+CREATE TABLE registros (
+  id           INT AUTO_INCREMENT PRIMARY KEY,
+  usuario_id   INT NULL,
+  usuario_nome VARCHAR(120) NOT NULL,
+  acao         VARCHAR(40)  NOT NULL,       -- criou, editou, excluiu, cancelou, respondeu...
+  recurso      VARCHAR(30)  NOT NULL,       -- produtos, cupons, pedidos...
+  item_id      VARCHAR(160) NULL,
+  item         VARCHAR(160) NULL,           -- nome do item no momento da alteração
+  detalhe      VARCHAR(255) NULL,           -- mensagem devolvida pela rota
+  criado_em    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_registros_criado (criado_em),
+  INDEX idx_registros_recurso (recurso)
 );
 
 -- E-mails inscritos na newsletter (liberam o cupom ROCK10) -----

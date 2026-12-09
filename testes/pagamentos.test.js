@@ -126,6 +126,17 @@ test('cancelar pedido já pago marca o pagamento como estornado', async () => {
   assert.equal(db.dados.produtos[0].estoque, 5);
 });
 
+test('o painel (usuarioId null) cancela o pedido de qualquer cliente, com as mesmas regras', async () => {
+  const db = lojaComPedido({ usuario_id: 7 });
+  const r = await cancelarPedido(db, 10, null);
+  assert.deepEqual(r, { estornado: false });
+  assert.equal(db.dados.pedidos[0].status, 'cancelado');
+  assert.equal(db.dados.produtos[0].estoque, 5);
+  // Depois de enviado, nem o painel cancela.
+  await recusa({ status: 'enviado', situacao_pagamento: 'aprovado' }, 10, null, 409);
+  await recusa({}, 999, null, 404);
+});
+
 test('pedido enviado, entregue ou já cancelado não pode ser cancelado', async () => {
   await recusa({ status: 'enviado', situacao_pagamento: 'aprovado' }, 10, 1, 409);
   await recusa({ status: 'entregue', situacao_pagamento: 'aprovado' }, 10, 1, 409);

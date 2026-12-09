@@ -86,6 +86,58 @@ router.post('/login', limiteLogin, async (req, res) => {
   res.json({ mensagem: `Bem-vindo de volta, ${usuario.nome.split(' ')[0]}!`, usuario: dadosSessao(usuario) });
 });
 
+// DELETE /api/auth/conta { senha } -> o cliente exclui a própria conta.
+// - Pedido em andamento (não entregue nem cancelado): recusa, o cliente ainda precisa acompanhá-lo.
+// - Sem pedidos: a conta é apagada de vez.
+// - Com pedidos concluídos: a linha do usuário fica (os pedidos apontam para ela), mas os dados pessoais
+//   são apagados e o e-mail é liberado. Os pedidos guardam a própria cópia de nome e endereço,
+//   que a loja precisa manter para a nota fiscal e as trocas.
+// Nos dois casos saem endereços, carrinho, favoritos, avaliações, avisos, newsletter e mensagens.
+router.delete('/conta', exigirLogin, async (req, res) => {
+  const id = req.session.usuario.id;
+  const [[u]] = await db.query('SELECT email, senha_hash, perfil FROM usuarios WHERE id = ?', [id]);
+  if (!(await bcrypt.compare(String(req.body.senha || ''), u.senha_hash))) {
+    return res.status(400).json({ erro: 'Senha incorreta.', campos: { senha: 'Senha incorreta.' } });
+  }
+  if (u.perfil === 'admin') return res.status(400).json({ erro: 'Contas de administrador não podem ser excluídas por aqui.' });
+  const [[p]] = await db.query(
+    `SELECT COUNT(*) AS total, SUM(status NOT IN ('entregue', 'cancelado')) AS andamento FROM pedidos WHERE usuario_id = ?`, [id]
+  );
+  if (Number(p.andamento) > 0) {
+    return res.status(409).json({ erro: 'Você tem pedidos em andamento. A conta pode ser excluída depois que eles forem entregues ou cancelados.' });
+  }
+
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    for (const tabela of ['avaliacoes', 'enderecos', 'carrinhos', 'favoritos', 'avise_me']) {
+      await conn.query(`DELETE FROM ${tabela} WHERE usuario_id = ?`, [id]);
+    }
+    await conn.query('DELETE FROM newsletter WHERE email = ?', [u.email]);
+    await conn.query('DELETE FROM mensagens WHERE email = ?', [u.email]);
+    if (Number(p.total) === 0) {
+      await conn.query('DELETE FROM usuarios WHERE id = ?', [id]);
+    } else {
+      // E-mail fictício e senha aleatória: ninguém entra mais nessa conta, e o e-mail real fica livre.
+      await conn.query(
+        `UPDATE usuarios SET nome = 'Conta excluída', email = ?, senha_hash = ?, telefone = NULL, cpf = NULL,
+                bloqueado = 1, token_recuperacao = NULL, token_expira = NULL WHERE id = ?`,
+        [`excluida-${id}@riffstore.invalid`, await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10), id]
+      );
+    }
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+  req.session.destroy(() => {
+    res.clearCookie('riff.sid');
+    res.json({ mensagem: 'Sua conta foi excluída. Sentiremos sua falta!' });
+  });
+});
+
 // POST /api/auth/logout
 router.post('/logout', (req, res) => {
   req.session.destroy(() => {
